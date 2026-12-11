@@ -58,7 +58,7 @@ describe("currency in Settings", () => {
     click("#close-settings");
     expect(q("#settings-title").textContent).toBe("Settings");
     expect(q("#currency-value").textContent).toBe("USD");
-    click("#close-settings");
+    click("#nav-home");
     expect(q("#home-page")).not.toBeNull();
 
     // Open the list from Home to see the new formatting.

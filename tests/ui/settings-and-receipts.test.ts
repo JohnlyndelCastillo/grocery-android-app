@@ -51,7 +51,7 @@ function setup(receipts: Receipt[] = [trip]) {
 const tapClass = /(^|\s)tap(\s|$)/;
 
 describe("Settings header", () => {
-  it("is one row on every screen: a 48dp icon-only back button, then the title", () => {
+  it("uses a page heading on Settings and an icon-only back row on its detail screens", () => {
     const { q, click } = setup();
     const check = (title: string, label: string) => {
       const header = q("#settings-page header");
@@ -65,7 +65,9 @@ describe("Settings header", () => {
       expect(q("#settings-title").className).toContain("text-title");
     };
     click("#nav-settings");
-    check("Settings", "Back to home");
+    expect(q("#settings-page header")).toBeNull();
+    expect(q("#settings-title").className).toContain("page-heading");
+    expect(q("#close-settings")).toBeNull();
     click("#open-currency");
     check("Currency", "Back to Settings");
     click("#close-settings");

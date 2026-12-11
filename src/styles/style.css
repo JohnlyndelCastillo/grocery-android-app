@@ -226,6 +226,7 @@ body { min-width: 320px; background: var(--color-app); }
   text-align: center;
   font-size: .875rem;
 }
+.list-section > .list-empty-state { margin-top: 12px; }
 
 /* ---- Bottom navigation ---- */
 .bottom-nav {
@@ -676,13 +677,13 @@ input.add-input {
   gap: 6px;
   align-items: end;
 }
-.quantity-control { display: flex; width: 124px; height: 48px; overflow: hidden; border-radius: 12px; background: var(--color-track); }
-.quantity-control .qty { width: 36px; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.quantity-control { display: flex; width: 144px; height: 48px; overflow: hidden; border-radius: 12px; background: var(--color-track); }
+.quantity-control .qty { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .quantity-control:focus-within { outline: 2px solid var(--color-green); outline-offset: 0; }
 .quantity-control .qty:focus { border: 0; outline: none; }
 .quantity-control .qty::-webkit-inner-spin-button, .quantity-control .qty::-webkit-outer-spin-button { margin: 0; appearance: none; }
 .quantity-control .qty { appearance: textfield; }
-.qty-step { display: grid; width: 44px; min-width: 44px; height: 48px; min-height: 48px; flex: 0 0 44px; place-items: center; border-radius: 0; background: transparent; color: var(--color-ink); font-size: 1.25rem; font-weight: 500; }
+.qty-step { display: grid; width: 48px; min-width: 48px; height: 48px; min-height: 48px; flex: 0 0 48px; place-items: center; border-radius: 0; background: transparent; color: var(--color-ink); font-size: 1.25rem; font-weight: 500; }
 .del { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; border-radius: 12px; background: transparent; color: var(--color-muted); }
 .del:hover { color: var(--color-danger); }
 .price { width: 100%; min-height: 44px; border-radius: 12px; text-align: right; }

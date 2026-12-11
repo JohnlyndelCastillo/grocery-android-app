@@ -91,7 +91,7 @@ describe("theme and responsive scaling foundations", () => {
     expect(block).toMatch(/opacity 160ms/);
     expect(block).toMatch(/transform 160ms/);
     expect(block).not.toMatch(/height|width|padding|margin|top|bottom/); // no layout properties
-    expect(stylesheet).not.toContain("220ms");
+    expect(block).not.toContain("220ms"); // page entrance transitions are independent of the budget sheet
     expect(stylesheet).not.toMatch(/translateY\(16px\) scale/);
     expect(stylesheet).toContain("#budget-sheet, #budget-sheet::backdrop { transition: none; }");
   });

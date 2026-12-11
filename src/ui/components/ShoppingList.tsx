@@ -59,7 +59,7 @@ export function ShoppingList({ allItems, visibleItems, activeTab, selectedIds, s
         </button>
       </div>
 
-      <ul id="list" className="item-list">
+      <ul id="list" className="item-list" hidden={visibleItems.length === 0}>
         {visibleItems.map((item) => (
           <GroceryRow
             key={item.id}
@@ -79,7 +79,7 @@ export function ShoppingList({ allItems, visibleItems, activeTab, selectedIds, s
           />
         ))}
       </ul>
-      <p id="empty-state" className="empty-state" hidden={visibleItems.length > 0}>
+      <p id="empty-state" className="empty-state list-empty-state" hidden={visibleItems.length > 0}>
         {allItems.length === 0 ? "Your list is empty." : activeTab === "needed" ? "Everything is in your cart." : "No items in your cart yet."}
       </p>
     </section>

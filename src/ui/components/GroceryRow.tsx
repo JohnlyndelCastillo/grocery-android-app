@@ -21,7 +21,7 @@ interface GroceryRowProps {
 }
 
 const label = "mb-1 block text-label text-muted";
-const step = "qty-step grid h-[48px] shrink-0 place-items-center rounded-none bg-transparent p-0 text-[1.375rem] font-medium text-ink touch-manipulation";
+const step = "qty-step grid h-[48px] w-[48px] shrink-0 place-items-center rounded-none bg-transparent p-0 text-[1.375rem] font-medium text-ink touch-manipulation";
 
 // Keep the item name and total together, then fit both editors and the 48dp remove target on one row.
 // The editor row can still wrap at very narrow widths or increased browser zoom.
@@ -52,12 +52,14 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
       onClick={(event) => {
         if (!(event.target as HTMLElement).closest("button, input")) onSwipe(item.id, false);
       }}
-      className={`group swipe-row swipe-enter touch-pan-y relative overflow-hidden border-b border-[var(--color-line)] last:border-b-0 ${item.checked ? "done" : ""}`}
+      className={`group swipe-row swipe-enter touch-pan-y relative overflow-visible border-b border-[var(--color-line)] last:border-b-0 ${item.checked ? "done" : ""}`}
     >
       <button
-        className="swipe-delete absolute inset-y-0 right-0 w-[84px] rounded-none bg-[var(--color-danger-fill)] text-label font-semibold text-on-danger"
+        className="swipe-delete absolute inset-y-0 right-[-12px] w-[84px] rounded-none bg-[var(--color-surface)] text-label font-semibold text-transparent group-data-[swiped=true]:bg-[var(--color-danger-fill)] group-data-[swiped=true]:text-on-danger"
         type="button"
         aria-label={`Delete ${item.name}`}
+        aria-hidden={!swiped}
+        tabIndex={swiped ? 0 : -1}
         onClick={() => onSwipeDelete(item.id, item.name)}
       >Delete</button>
       <div className="swipe-content relative z-[1] bg-[var(--color-surface)] px-4 pb-4 pt-1 transition-transform duration-200 group-data-[swiped=true]:-translate-x-[76px]">
@@ -93,7 +95,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
           <div className="min-w-0">
             <span className={label} aria-hidden="true">Quantity</span>
 
-            <div className="quantity-control flex h-[48px] w-[124px] overflow-hidden rounded-xl bg-[var(--color-quantity-surface)]">
+            <div className="quantity-control flex h-[48px] w-[144px] overflow-hidden rounded-xl bg-[var(--color-quantity-surface)]">
               <button
                 className={step}
                 type="button"
@@ -103,7 +105,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
 
               <input
                 ref={quantityRef}
-                className="qty num w-[36px] shrink-0 text-center"
+                className="qty tap num w-[48px] shrink-0 text-center"
                 type="number"
                 inputMode="numeric"
                 min="0"

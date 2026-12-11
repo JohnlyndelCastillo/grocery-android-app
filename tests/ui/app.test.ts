@@ -254,8 +254,11 @@ describe("List detail", () => {
   it("adds an item and saves it", () => {
     const { q, submit, saved } = detail([]);
     expect(q<HTMLElement>("#empty-state")!.hidden).toBe(false);
+    expect(q<HTMLUListElement>("#list").hidden).toBe(true);
+    expect(q("#empty-state").classList.contains("list-empty-state")).toBe(true);
     q<HTMLInputElement>("#new-name").value = "Soap";
     submit("#add-form");
+    expect(q<HTMLUListElement>("#list").hidden).toBe(false);
     expect(q("#list").textContent).toContain("Soap");
     expect(saved().lists[0].items.map((item) => item.name)).toEqual(["Soap"]);
   });
@@ -396,7 +399,8 @@ describe("List detail", () => {
     expect(li.querySelector(".item-title-row .item-subtotal")!.textContent).toBe("Line totalPHP\u00a0100");
     const editors = li.querySelector(".item-details-row")!;
     expect(editors.textContent).toContain("Quantity");
-    expect(editors.textContent).toContain("Unit price · PHP");
+    expect(editors.textContent).toContain("Price · PHP");
+    expect(editors.querySelector(".price")?.getAttribute("aria-label")).toBe("Price per unit for Rice in PHP");
     expect(editors.querySelector(".quantity-control .qty")).not.toBeNull();
     expect(editors.querySelector(".price")).not.toBeNull();
     expect(editors.lastElementChild).toBe(editors.querySelector(".del"));
@@ -464,13 +468,13 @@ describe("Settings and routing", () => {
     expect(q<HTMLAnchorElement>("#about-page a").href).toBe(`https://github.com/JohnlyndelCastillo/grocery-android-app/releases#release-v${version}`);
     click("#close-settings");
     expect(q("#settings-title").textContent).toBe("Settings");
-    click("#close-settings");
+    click("#nav-home");
     expect(q("#home-page")).not.toBeNull();
   });
 
-  it("returns to Home from Settings with Back", () => {
+  it("returns to Home from Settings with the Home tab", () => {
     const { q, click } = setup({ hash: "#/settings" });
-    click("#close-settings");
+    click("#nav-home");
     expect(q("#home-page")).not.toBeNull();
   });
 

@@ -47,6 +47,21 @@ const swipe = (el: Element, from: number, to: number) => {
 const isSwiped = (li: Element) => li.getAttribute("data-swiped") === "true";
 
 describe("swipe", () => {
+  it("keeps the delete action hidden until a row is swiped open", () => {
+    const { q } = setup([rice]);
+    const li = q<HTMLLIElement>("#list li");
+    const button = q<HTMLButtonElement>(".swipe-delete");
+
+    expect(button.getAttribute("aria-hidden")).toBe("true");
+    expect(button.tabIndex).toBe(-1);
+    swipe(li, 200, 120);
+    expect(button.getAttribute("aria-hidden")).toBe("false");
+    expect(button.tabIndex).toBe(0);
+    swipe(li, 120, 200);
+    expect(button.getAttribute("aria-hidden")).toBe("true");
+    expect(button.tabIndex).toBe(-1);
+  });
+
   it("opens on a left swipe, closes on a right swipe or a tap on the row", () => {
     const { q } = setup([rice]);
     const li = q<HTMLLIElement>("#list li");
