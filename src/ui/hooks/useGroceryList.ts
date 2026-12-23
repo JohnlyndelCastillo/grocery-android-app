@@ -207,6 +207,11 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     },
     setQty: (id: string, qty: number) => commitItems(updateItem(items, id, { qty })),
     setPrice: (id: string, price: number) => commitItems(updateItem(items, id, { price })),
+    editItem(id: string, changes: Pick<Item, "name" | "qty" | "price">): void {
+      const name = changes.name.trim();
+      if (!name || !Number.isFinite(changes.qty) || changes.qty < 0 || !Number.isFinite(changes.price) || changes.price < 0) return;
+      commitItems(updateItem(items, id, { ...changes, name }));
+    },
     checkAll(checked: boolean, onlyIds?: string[]): void {
       if (!onlyIds) {
         commitItems(setAllChecked(items, checked));

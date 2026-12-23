@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build",
+    "build:android:release": "npm run build && cap sync android && node scripts/build-android-release.mjs",
     "preview": "vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest"

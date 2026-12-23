@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronLeft, Ellipsis } from "lucide-react";
 import type { ShoppingList as ShoppingListRecord } from "../../domain/types";
 import { filterItems } from "../../domain/search";
+import { loadCompactView, saveCompactView } from "../../storage/viewPreference";
 import type { GroceryList } from "../hooks/useGroceryList";
 import { lightTap, successTap } from "../haptics";
 import { AddItemForm } from "./AddItemForm";
@@ -16,10 +17,12 @@ interface ListDetailPageProps {
   onBack(): void;
   onOpenBudget(): void;
   onOpenListActions(): void;
+  onEditItem(id: string): void;
 }
 
-export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onOpenListActions }: ListDetailPageProps) {
+export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onOpenListActions, onEditItem }: ListDetailPageProps) {
   const [itemQuery, setItemQuery] = useState("");
+  const [compact, setCompact] = useState(loadCompactView);
   const neededCount = list.items.filter((item) => !item.checked).length;
   const doneCount = list.items.length - neededCount;
   const progress = list.items.length === 0 ? 0 : doneCount / list.items.length;
@@ -102,11 +105,17 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
           activeTab={app.activeTab}
           selectedIds={app.selectedIds}
           selectionMode={app.selectionMode}
+          compact={compact}
           money={app.money}
           pricePlaceholder={app.currencyLabel}
           onCheckAll={(checked) => app.checkAll(checked, searchActive ? visibleItems.map((item) => item.id) : undefined)}
           onSelectAll={(selected) => app.selectAllVisible(selected, searchActive ? visibleItems.map((item) => item.id) : undefined)}
           onToggleSelection={app.toggleSelectionMode}
+          onToggleCompact={() => {
+            const next = !compact;
+            setCompact(next);
+            saveCompactView(next);
+          }}
           onDeleteSelected={app.requestDeleteSelected}
           onChecked={(id, checked) => {
             app.setChecked(id, checked);
@@ -115,6 +124,7 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
           onSelected={app.changeSelection}
           onQty={app.setQty}
           onPrice={app.setPrice}
+          onEdit={onEditItem}
           onQuickDelete={app.quickDelete}
           onSwipeDelete={app.requestDeleteOne}
         />

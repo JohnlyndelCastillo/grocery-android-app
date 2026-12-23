@@ -6,6 +6,7 @@ import { BottomNav } from "./components/BottomNav";
 import { DeleteDialog } from "./components/DeleteDialog";
 import { HistoryPage } from "./components/HistoryPage";
 import { HomePage } from "./components/HomePage";
+import { ItemEditDialog } from "./components/ItemEditDialog";
 import { ListActionsDialog } from "./components/ListActionsDialog";
 import { ListDetailPage } from "./components/ListDetailPage";
 import { ListDialog } from "./components/ListDialog";
@@ -40,8 +41,10 @@ export function App({ storage }: AppProps) {
   const [deleteList, setDeleteList] = useState<ShoppingList | null>(null);
   const [deleteReceiptId, setDeleteReceiptId] = useState<string | null>(null);
   const [settingsView, setSettingsView] = useState<SettingsPageView>("settings");
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
   const selectedList = routeListId ? app.findList(routeListId) : null;
+  const editingItem = selectedList?.items.find((item) => item.id === editingItemId);
   const selectedReceipt = route.name === "receipt" ? app.receipts.find((receipt) => receipt.id === route.receiptId) ?? null : null;
   const routeKey = routeHref(route);
   const scrollPositions = useRef(new Map<string, number>());
@@ -62,6 +65,10 @@ export function App({ storage }: AppProps) {
     if (routeListId && app.findList(routeListId) && app.state.activeListId !== routeListId) app.selectList(routeListId);
   }, [routeListId, app.state.activeListId]);
 
+  useEffect(() => {
+    setEditingItemId(null);
+  }, [routeListId]);
+
   // Remember where each tab or detail was scrolled.
   useLayoutEffect(() => {
     const scroller = document.getElementById("screen-scroll");
@@ -73,6 +80,7 @@ export function App({ storage }: AppProps) {
 
   // Android Back: sheets and dialogs first, then selection, then a detail's parent, then Home.
   useBackButton(() => {
+    if (editingItemId) { setEditingItemId(null); return true; }
     if (budgetOpen) { setBudgetOpen(false); return true; }
     if (listDialog) { setListDialog(null); return true; }
     if (actionsList) { setActionsList(null); return true; }
@@ -205,6 +213,7 @@ export function App({ storage }: AppProps) {
           onBack={() => navigate({ name: "lists" })}
           onOpenBudget={() => setBudgetOpen(true)}
           onOpenListActions={() => setActionsList(selectedList)}
+          onEditItem={setEditingItemId}
         />
       ) : null
     ) : route.name === "history" ? (
@@ -228,6 +237,23 @@ export function App({ storage }: AppProps) {
         <div key={routeKey} className="screen-transition min-h-0 flex-1">{screen}</div>
         <BottomNav active={tabForRoute(route)} onNavigate={openTab} />
       </div>
+
+      {editingItem && (
+        <ItemEditDialog
+          key={editingItem.id}
+          item={editingItem}
+          currency={app.currencyLabel}
+          onClose={() => setEditingItemId(null)}
+          onSave={(changes) => {
+            app.editItem(editingItem.id, changes);
+            setEditingItemId(null);
+          }}
+          onDelete={() => {
+            app.quickDelete(editingItem.id, editingItem.name);
+            setEditingItemId(null);
+          }}
+        />
+      )}
 
       <BudgetSheet
         open={budgetOpen}

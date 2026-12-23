@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { continueList, listSummary, monthSpending, recentReceipts } from "../../domain/selectors";
 import { localMonthKey } from "../../domain/dates";
 import type { GroceryList } from "../hooks/useGroceryList";
@@ -36,7 +37,7 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
           <span className="monthly-spend-caption block">{spending.tripCount > 0 ? `${tripCountLabel(spending.tripCount)} completed` : "No completed trips this month yet."}</span>
         </section>
         {spending.otherCurrencyReceipts > 0 && (
-          <p className="mt-2 px-1 text-[0.6875rem] text-muted" role="note">
+          <p className="mt-2 px-1 text-label text-muted" role="note">
             {spending.otherCurrencyReceipts} {spending.otherCurrencyReceipts === 1 ? "receipt is" : "receipts are"} in another currency and not counted.
           </p>
         )}
@@ -49,25 +50,32 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
           </section>
         ) : list && summary ? (
           <section className="card active-list mt-4" aria-label="Current shopping list">
-            <div className="flex items-center justify-between gap-3">
-              <button className="min-w-0 flex-1 text-left" type="button" onClick={() => onOpenList(list.id)}>
-                <span className="block truncate text-[0.875rem] font-medium text-ink">{list.name}</span>
-                <span className="mt-0.5 block truncate text-[0.6875rem] text-muted">
-                  {app.stores.find((store) => store.id === list.storeId)?.name ?? "No store"} · {summary.doneCount} of {summary.itemCount} in cart
-                </span>
-              </button>
-              <button className="pill-action" type="button" onClick={() => onOpenList(list.id)}>{summary.doneCount > 0 ? "Continue" : "Open"}</button>
-            </div>
+            <p className="eyebrow active-list-label">{summary.doneCount > 0 ? "Shopping in progress" : "Shopping list"}</p>
+            <h2 className="active-list-title">{list.name}</h2>
+            <p className="active-list-meta">
+              {app.stores.find((store) => store.id === list.storeId)?.name ?? "No store"} · {summary.doneCount} of {summary.itemCount} in cart
+            </p>
             <span className="progress mt-3 block" role="progressbar" aria-label="Current list progress" aria-valuenow={Math.round(summary.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
               <i className="block" style={{ width: `${summary.progress * 100}%` }} />
             </span>
+            <button className="continue-shopping" type="button" onClick={() => onOpenList(list.id)}>
+              {summary.doneCount > 0 ? "Continue shopping" : summary.itemCount > 0 ? "Start shopping" : "Open list"}
+              <ArrowRight className="size-5" strokeWidth={2} aria-hidden="true" />
+            </button>
           </section>
-        ) : null}
+        ) : (
+          <section className="card empty-home mt-4" aria-label="Current shopping list">
+            <p className="m-0 text-body font-medium text-ink">No active lists</p>
+            <p className="mb-0 mt-1 text-label text-muted">Create a list or restore an archived one from Lists.</p>
+          </section>
+        )}
 
-        <div className={`quick-actions ${hasLists ? "" : "mt-3"}`}>
-          {hasLists && <button id="home-new-list" className="quick-action primary" type="button" onClick={onNewList}>+ New list</button>}
-          {recent.length > 0 && <button id="home-repeat-trip" className="quick-action" type="button" onClick={onRepeatTrip}>Repeat a trip</button>}
-        </div>
+        {(hasLists || recent.length > 0) && (
+          <div className={`quick-actions ${hasLists ? "" : "mt-3"}`}>
+            {hasLists && <button id="home-new-list" className="quick-action primary" type="button" onClick={onNewList}>+ New list</button>}
+            {recent.length > 0 && <button id="home-repeat-trip" className="quick-action" type="button" onClick={onRepeatTrip}>Repeat a trip</button>}
+          </div>
+        )}
 
         {recent.length > 0 && (
           <>

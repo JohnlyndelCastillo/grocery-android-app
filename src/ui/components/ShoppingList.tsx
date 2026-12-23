@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Rows3 } from "lucide-react";
 import type { Item } from "../../domain/types";
 import type { Tab } from "../types";
 import { GroceryRow } from "./GroceryRow";
@@ -14,21 +15,24 @@ interface ShoppingListProps {
   activeTab: Tab;
   selectedIds: Set<string>;
   selectionMode: boolean;
+  compact: boolean;
   money: Money;
   pricePlaceholder: string;
   onCheckAll(checked: boolean): void;
   onSelectAll(checked: boolean): void;
   onToggleSelection(): void;
+  onToggleCompact(): void;
   onDeleteSelected(): void;
   onChecked(id: string, checked: boolean): void;
   onSelected(id: string, selected: boolean): void;
   onQty(id: string, qty: number): void;
   onPrice(id: string, price: number): void;
+  onEdit(id: string): void;
   onQuickDelete(id: string, name: string): void;
   onSwipeDelete(id: string, name: string): void;
 }
 
-export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems, emptyMessage, searchActive = false, onClearSearch, activeTab, selectedIds, selectionMode, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
+export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems, emptyMessage, searchActive = false, onClearSearch, activeTab, selectedIds, selectionMode, compact, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onToggleCompact, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
   const [swipedId, setSwipedId] = useState<string | null>(null);
   const checkAllRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -47,9 +51,21 @@ export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems,
           <input ref={checkAllRef} id="check-all" type="checkbox" checked={checkAllItems.length > 0 && checkedForAll === checkAllItems.length} onChange={(event) => onCheckAll(event.currentTarget.checked)} />
           Mark all in cart
         </label>
-        <button id="toggle-select" className="tap rounded-xl bg-transparent px-3 text-label font-medium text-ink" type="button" onClick={onToggleSelection}>
-          {selectionMode ? "Cancel" : "Select"}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            className="compact-toggle tap inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 text-label font-medium"
+            type="button"
+            aria-label="Compact view"
+            aria-pressed={compact}
+            onClick={onToggleCompact}
+          >
+            <Rows3 className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+            <span className="compact-toggle-label">Compact</span>
+          </button>
+          <button id="toggle-select" className="tap rounded-xl bg-transparent px-3 text-label font-medium text-ink" type="button" onClick={onToggleSelection}>
+            {selectionMode ? "Cancel" : "Select"}
+          </button>
+        </div>
       </div>
 
       <div id="bulk-actions" className="bulk-actions" hidden={!selectionMode}>
@@ -72,11 +88,16 @@ export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems,
             selecting={selectionMode}
             selected={selectedIds.has(item.id)}
             swiped={swipedId === item.id}
+            compact={compact}
             onSwipe={(id, open) => setSwipedId((current) => (open ? id : current === id ? null : current))}
             onChecked={onChecked}
             onSelected={onSelected}
             onQty={onQty}
             onPrice={onPrice}
+            onEdit={(id) => {
+              setSwipedId(null);
+              onEdit(id);
+            }}
             onQuickDelete={onQuickDelete}
             onSwipeDelete={onSwipeDelete}
           />
