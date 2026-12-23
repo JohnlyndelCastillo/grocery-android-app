@@ -1,51 +1,53 @@
 # Grocery List
 
-A simple, phone-friendly grocery list for planning a shopping trip. Add items, adjust quantities and prices, track what is in your cart, compare spending with a daily budget, and save a receipt when the trip is done.
+A phone-friendly grocery planner for keeping independent shopping lists, tracking trips, and reviewing spending. The app runs in a browser as a PWA and on Android through Capacitor.
 
-<p align="center">
-  <img src="docs/images/grocery-app-v2.jpeg" alt="Screenshot of the Grocery List app" width="320" />
-</p>
+## What you can do
 
-## Features
+- Create, rename, duplicate, archive, restore, and delete lists. Group lists by an optional store and manage stores in Lists.
+- Add and rename items, adjust quantities and unit prices, and see line totals. Switch to Compact view for longer lists.
+- Move items between **Still needed** and **In cart**, search within a list, and select multiple items for deletion. Swipe left for a confirmed delete or right to mark an item in cart. The remove button offers Undo.
+- Set a budget for each list’s trip and see the remaining amount or how far over budget the cart is.
+- Use **Finish trip** in the cart to save a receipt and reset the items for the next trip. Receipts retain their original totals, currency, and list and store names.
+- Start from **Home** to see this month’s completed spending, resume shopping, create a list, or repeat a past trip.
+- Search and filter Lists and History. Browse receipts by month or store, open their details, and delete them after confirmation.
+- Choose PHP, VND, or USD in Settings. Changing the currency changes formatting and does not convert amounts.
+- Use the system light or dark theme and text scaling. Android supports the system Back button and light haptic feedback.
 
-- **Plan the list.** Add items, set a unit price, and adjust quantities with **+ / −** or by typing. Quantity can be zero, but never negative. Each item shows its line total.
-- **Shop from two tabs.** Check an item to move it from **Still needed** to **In cart**. A progress bar and count show how far along the trip is, and **Mark all in cart** checks or unchecks everything.
-- **Watch your spending.** The summary card shows what is in your cart, the planned total, and today's budget with **Remaining** or **Over by**. Tap it to set or clear the daily budget and preview the result as you type.
-- **Finish a trip.** On the **In cart** tab, **Finish trip** saves a receipt (date and time, items, total, and that day's budget) and unchecks everything for the next trip.
-- **Keep your receipts.** Open **Settings → Receipts** to browse past trips, view the details of each one, or delete it after a confirmation.
-- **Choose a currency.** PHP, VND or USD, shown as the code and the amount (for example `PHP 1,240`). This changes formatting only; it does not convert amounts. Each receipt keeps the currency it was made in.
-- **Delete safely.** Swipe an item left to reveal a confirmed delete, or tap **×** to delete it immediately with **Undo**. Swipe right to mark it in the cart. Select several items to delete them together.
-- **Works the way your phone does.** It follows the system light or dark theme and large text sizes. In the Android app, the system **Back** button closes sheets and dialogs, goes up through Settings, and then sends the app to the background. Checking an item and finishing a trip give light haptic feedback.
-- Use the app as a Progressive Web App (PWA) or as an Android app. Back-button handling and haptics apply to the Android app.
+## Screens
+
+These images show the initial v3 design. The current Home screen uses monthly spending and each list has its own trip budget.
+
+| Home | Lists | List detail |
+| --- | --- | --- |
+| ![Home](docs/images/grocery-v3-home.png) | ![Lists](docs/images/grocery-v3-lists.png) | ![List detail](docs/images/grocery-v3-list-detail.png) |
+| History | Receipt detail | Settings |
+| ![History](docs/images/grocery-v3-history.png) | ![Receipt detail](docs/images/grocery-v3-receipt-detail.png) | ![Settings](docs/images/grocery-v3-settings.png) |
+
+The [Home, Lists, and History implementation approach](docs/home-lists-history-implementation-approach.md) records the original design and migration plan. The app includes subsequent changes to budgets, search, and item editing.
 
 ## Run locally
 
-### Requirements
-
-- Node.js LTS and npm.
-- For Android builds: Android Studio, Android SDK, and Java 21.
-
-Install dependencies and start the development server from the repository root:
+Use Node.js 22 and npm. Android builds also require Android Studio or the Android SDK and Java 21.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Vite prints a local URL. To open the app on a phone over the same Wi-Fi network, use the network URL it prints.
-
-## Build for the web
+Open the local URL printed by Vite. The production web build goes to `dist/`.
 
 ```sh
+npm test
 npm run build
 npm run preview
 ```
 
-The production site is generated in `dist/`. For PWA installation, serve it over HTTPS (or use `localhost`) and choose the browser's **Install app** or **Add to Home Screen** option.
+For PWA installation, serve the build over HTTPS or use localhost and choose the browser’s install option.
 
-## Run on Android
+## Android builds
 
-After changing web code, build it and sync the latest files and plugins into the Capacitor Android project:
+Build and sync the web app before opening Android Studio or creating a debug APK.
 
 ```sh
 npm run build
@@ -53,45 +55,28 @@ npx cap sync android
 npx cap open android
 ```
 
-Run `npx cap sync android` again whenever you add or update a Capacitor plugin (the app uses `@capacitor/app` for the Back button and `@capacitor/haptics` for haptic feedback), or those features silently do nothing.
+For a debug APK, run `./gradlew assembleDebug` from `android/`. The APK is written under `android/app/build/outputs/apk/debug/`.
 
-In Android Studio, select a device or emulator and run the app. To create a debug APK from the command line, use Java 21:
+For a release APK, use the combined build and sync command with Java 21.
 
 ```sh
-cd android
-./gradlew assembleDebug
+npm run build:android:release
 ```
 
-The debug APK is created in `android/app/build/outputs/apk/debug/`.
-
-## Share an Android release
-
-This project shares APKs privately, rather than through Google Play. The release APK is signed with the same local debug key used for the debug APKs shared with friends. Keep `~/.android/debug.keystore` safe and use the same key for every release so Android accepts updates over existing installs.
-
-The version shown in **Settings → About** comes from `package.json`, so bump it with `npm version x.y.z --no-git-tag-version` and update `versionName` and `versionCode` in `android/app/build.gradle` to match.
-
-For the full version-bump, sync, build, and Drive upload steps, see [docs/release-notes.md](docs/release-notes.md).
+The release APK is written to `android/app/build/outputs/apk/release/grocery-list-v3.0.0-release.apk` for version 3.0.0. APKs are generated locally and excluded from Git. After merging, build the merged revision and follow the [release notes](docs/release-notes.md) to share the updated APK through Drive.
 
 ## Data and privacy
 
-The app has no account or backend. Grocery items, prices, quantities, the daily budget, the currency choice, and saved receipts are stored in local device storage and are not synchronized across devices. Clearing app or browser data removes the saved list and receipts. A new device starts with an empty list. The daily budget resets for the next local calendar day, but a receipt keeps the budget that applied on its day.
+The app has no account or backend. Lists, stores, receipts, preferences, and budgets are stored locally in the browser or Android WebView and do not sync across devices. Clearing app or browser data removes the local data.
+
+The versioned state uses `grocery-app-state-v2`. The first launch after upgrading migrates the legacy list and receipts while retaining the original localStorage keys as a recovery copy. Legacy receipts keep their saved currency and budget information.
 
 ## Project structure
 
-- `src/ui/` — React app state (`hooks/`, including `useGroceryList`, `useBackButton` and `useCompactHeader`) and focused components for the header, summary card, list rows, budget sheet, settings, receipts, and dialogs.
-- `src/styles/style.css` — Tailwind utilities plus the app's design tokens (light and dark) and small custom interaction styles.
-- `src/domain/` — framework-independent logic for items, totals, budget, and receipts.
-- `src/storage/` — local persistence for grocery items, budget, currency, and receipts.
-- `public/` — app icons and static assets.
-- `assets/` — source artwork.
-- `android/` — Capacitor Android project.
-- `tests/` — domain, storage, and UI tests.
-
-## Useful commands
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Vite development server. |
-| `npm test` | Run the test suite. |
-| `npm run build` | Type-check and build the web app. |
-| `npx cap sync android` | Copy the web build and plugins into Android. |
+- `src/ui/` contains the React screens, navigation, dialogs, and state hooks.
+- `src/domain/` contains list, item, budget, receipt, search, and summary logic.
+- `src/storage/` handles local persistence, migration, and preferences.
+- `src/styles/style.css` contains the design tokens and interaction styles.
+- `android/` contains the Capacitor Android project.
+- `tests/` contains the domain, storage, and UI tests.
+- `docs/` contains design references and release instructions.

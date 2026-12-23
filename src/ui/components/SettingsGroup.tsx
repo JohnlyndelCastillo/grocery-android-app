@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 
 /** The trailing ">" on rows that open another screen. */
 export function ChevronIcon() {
   return (
-    <svg className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m9 18 6-6-6-6" />
-    </svg>
+    <ChevronRight className="size-5 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
   );
 }
 

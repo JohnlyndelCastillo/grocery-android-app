@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { budgetStatus, parseBudget } from "../../domain/budget";
 import type { Money } from "../format";
 
@@ -8,6 +9,7 @@ interface BudgetSheetProps {
   /** The currency code shown inside the field, e.g. "PHP". */
   symbol: string;
   money: Money;
+  /** The current list's in-cart total. */
   cartAmount: number;
   onSave(raw: string): void; // "" clears the budget
   onClose(): void;
@@ -17,7 +19,7 @@ interface BudgetSheetProps {
 // finished opening and the sheet has finished resizing.
 const KEYBOARD_SETTLE_MS = 250;
 
-// Bottom sheet for today's budget. `open` is the single source of truth, like DeleteDialog.
+// Bottom sheet for this trip's budget. `open` is the single source of truth, like DeleteDialog.
 // The sheet scrolls (max height is the visible viewport, which shrinks with the keyboard), so Save and Clear
 // stay reachable above the keyboard and at large text sizes instead of being clipped.
 export function BudgetSheet({ open, budget, symbol, money, cartAmount, onSave, onClose }: BudgetSheetProps) {
@@ -74,16 +76,14 @@ export function BudgetSheet({ open, budget, symbol, money, cartAmount, onSave, o
         <div className="mx-auto h-1 w-10 rounded-full bg-[var(--color-sheet-handle)]" aria-hidden="true" />
 
         <div className="flex items-center justify-between gap-2">
-          <h2 id="budget-sheet-title" className="m-0 text-sheet font-semibold">Today’s budget</h2>
+          <h2 id="budget-sheet-title" className="m-0 text-sheet font-semibold">Budget for this trip</h2>
           <button id="close-budget" className="tap -mr-3 grid shrink-0 place-items-center rounded-xl bg-transparent p-0 text-ink" type="button" aria-label="Close" onClick={onClose}>
-            <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <X className="size-6" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
-        <p className="mb-4 mt-1 text-body text-muted">Resets every day. Leave empty for no limit.</p>
+        <p className="mb-4 mt-1 text-body text-muted">Applies to this shopping trip. Leave empty for no limit.</p>
 
-        <label className="mb-1.5 block text-label font-semibold" htmlFor="budget-input">Spending limit</label>
+        <label className="mb-1.5 block text-label font-semibold" htmlFor="budget-input">Trip limit</label>
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-body text-muted" aria-hidden="true">{symbol}</span>
           <input

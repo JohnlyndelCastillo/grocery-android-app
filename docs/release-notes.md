@@ -1,54 +1,31 @@
 # Building and sharing an Android update
 
-This project distributes the Android app privately as an APK through Google Drive. A Play Store account is not needed for this workflow.
+This project distributes Android APKs privately through Google Drive. APKs are generated locally and are excluded from Git.
 
-## Before each release
+## Prepare a release
 
-1. Commit and push the finished app changes to `main`.
-2. In the working copy used to build the APK, pull the latest `main`:
+1. Before merging, set the version in `package.json` and `android/app/build.gradle` to the intended release version. Increment Android’s `versionCode` for each update.
+2. Merge the reviewed changes into `main`.
+3. In the local release checkout, pull the merged revision and install dependencies if needed.
 
    ```sh
    git switch main
    git pull --ff-only
-   ```
-
-3. Open `android/app/build.gradle` and update the app version in `defaultConfig`:
-
-   ```gradle
-   versionCode 3
-   versionName "1.2.0"
-   ```
-
-   `versionCode` must be a whole number higher than the previous release. Android uses it to decide whether an APK can update an installed app. `versionName` is the human-readable version shown to users and is also used in the APK filename. For small fixes, use the next patch version (for example, `1.1.1`) and still increment `versionCode`.
-
-4. From the repository root, build the web app and sync its files and plugins into Android:
-
-   ```sh
    npm ci
-   npm run build
-   npx cap sync android
    ```
 
-   `npm ci` is only needed when setting up the checkout or when dependencies have changed; `npm run build` and `npx cap sync android` are needed for every release.
-
-5. Build the release APK with Java 21. In a terminal from the repository root:
+4. With Java 21 and the Android SDK available, build and sync the release.
 
    ```sh
-   export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
-   export PATH="$JAVA_HOME/bin:$PATH"
-   cd android
-   ./gradlew assembleRelease
+   npm run build:android:release
    ```
 
-   The Android project currently fails to build with Android Studio's Java 25 runtime. If building from Android Studio, set **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK** to Java 21.
+   The command builds the web app, syncs Capacitor, and runs the Android release build. To use cached Gradle dependencies, append `-- --offline` when invoking the command.
 
-6. Find the APK at:
+5. Find the APK at `android/app/build/outputs/apk/release/grocery-list-v<versionName>-release.apk`.
+6. Upload the generated APK to the project’s Drive location and replace the previous download. Drive is updated manually.
 
-   ```text
-   android/app/build/outputs/apk/release/grocery-list-v<versionName>-release.apk
-   ```
-
-   For example, version `1.2.0` produces `grocery-list-v1.2.0-release.apk`. Upload this new file to Drive and make it clear to users that it replaces the previous download.
+A release APK built from the PR can be used after merging if the merged source is unchanged. Rebuild from `main` if any changes land after the build.
 
 ## Installing an update
 
