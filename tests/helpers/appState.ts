@@ -81,6 +81,7 @@ export function makeReceipt(overrides: Partial<Receipt> = {}): Receipt {
     lines: [{ name: "Rice", qty: 2, price: 50 }],
     total: 100,
     budget: null,
+    budgetScope: "trip",
     ...overrides,
   };
 }

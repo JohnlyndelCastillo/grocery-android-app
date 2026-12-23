@@ -182,7 +182,6 @@ export function App({ storage }: AppProps) {
     route.name === "home" ? (
       <HomePage
         app={app}
-        onOpenBudget={() => setBudgetOpen(true)}
         onOpenList={openList}
         onOpenHistory={() => navigate({ name: "history" })}
         onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })}
@@ -232,11 +231,11 @@ export function App({ storage }: AppProps) {
 
       <BudgetSheet
         open={budgetOpen}
-        budget={app.dailyBudget}
+        budget={app.tripBudget}
         symbol={app.currencyLabel}
         money={app.money}
-        spentAmount={app.spentToday.amount}
-        onSave={app.saveBudget}
+        cartAmount={app.cartAmount}
+        onSave={app.saveTripBudget}
         onClose={() => setBudgetOpen(false)}
       />
 

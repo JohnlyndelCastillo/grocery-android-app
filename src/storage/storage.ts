@@ -49,6 +49,7 @@ function isReceipt(value: unknown): value is Receipt {
     isCurrency(r.currency) &&
     typeof r.total === "number" &&
     (r.budget === null || typeof r.budget === "number") &&
+    (r.budgetScope === undefined || r.budgetScope === "day" || r.budgetScope === "trip") &&
     Array.isArray(r.lines) &&
     r.lines.every((l) => l && typeof l.name === "string" && typeof l.qty === "number" && typeof l.price === "number") &&
     optionalString(r.listId) &&
@@ -70,7 +71,8 @@ function isShoppingList(value: unknown): value is ShoppingList {
     typeof list.createdAt === "string" &&
     typeof list.updatedAt === "string" &&
     (list.lastShoppedAt === null || typeof list.lastShoppedAt === "string") &&
-    (list.archivedAt === null || typeof list.archivedAt === "string")
+    (list.archivedAt === null || typeof list.archivedAt === "string") &&
+    (list.tripBudget === undefined || list.tripBudget === null || (typeof list.tripBudget === "number" && Number.isFinite(list.tripBudget) && list.tripBudget >= 0))
   );
 }
 

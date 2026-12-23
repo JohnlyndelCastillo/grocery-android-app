@@ -7,16 +7,18 @@ export interface CreateListOptions {
   id?: string;
   storeId?: string | null;
   items?: Item[];
+  tripBudget?: number | null;
   now?: Date;
 }
 
-export function createList(name: string, { id = crypto.randomUUID(), storeId = null, items = [], now = new Date() }: CreateListOptions = {}): ShoppingList {
+export function createList(name: string, { id = crypto.randomUUID(), storeId = null, items = [], tripBudget = null, now = new Date() }: CreateListOptions = {}): ShoppingList {
   const timestamp = now.toISOString();
   return {
     id,
     name: name.trim(),
     storeId,
     items,
+    tripBudget,
     createdAt: timestamp,
     updatedAt: timestamp,
     lastShoppedAt: null,
@@ -52,6 +54,12 @@ export function updateListItems(state: AppStateV2, listId: string, items: Item[]
   const list = findList(state.lists, listId);
   if (!list) return state;
   return replaceList(state, { ...list, items, updatedAt: now.toISOString() });
+}
+
+export function setListTripBudget(state: AppStateV2, listId: string, tripBudget: number | null, now: Date = new Date()): AppStateV2 {
+  const list = findList(state.lists, listId);
+  if (!list) return state;
+  return replaceList(state, { ...list, tripBudget, updatedAt: now.toISOString() });
 }
 
 export function addList(state: AppStateV2, list: ShoppingList): AppStateV2 {
@@ -115,7 +123,7 @@ export function setActiveList(state: AppStateV2, listId: string | null): AppStat
 export function markListShopped(state: AppStateV2, listId: string, now: Date = new Date()): AppStateV2 {
   const list = findList(state.lists, listId);
   if (!list) return state;
-  return replaceList(state, { ...list, lastShoppedAt: now.toISOString(), updatedAt: now.toISOString() });
+  return replaceList(state, { ...list, tripBudget: null, lastShoppedAt: now.toISOString(), updatedAt: now.toISOString() });
 }
 
 // ---- stores ----

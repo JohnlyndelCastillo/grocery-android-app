@@ -24,12 +24,14 @@ export interface Receipt {
   currency: CurrencyCode; // the currency in use then, so old receipts keep their formatting
   lines: ReceiptLine[];
   total: number;
-  budget: number | null; // that day's budget, if one was set
+  budget: number | null; // this trip's budget, if one was set
+  /** Legacy receipts omit this and used a daily budget. */
+  budgetScope?: "day" | "trip";
   // Context snapshots. Optional so receipts saved before v3 keep loading.
   listId?: string | null;
   listName?: string | null;
   storeName?: string | null;
-  // What was left of that day's budget when the trip was finished.
+  // What was left of this trip's budget when the receipt was saved.
   remainingBudgetAtTime?: number | null;
 }
 
@@ -40,6 +42,8 @@ export interface ShoppingList {
   name: string;
   storeId: string | null;
   items: Item[];
+  /** Limit for the current shopping trip on this list; cleared when the trip is finished. */
+  tripBudget?: number | null;
   createdAt: string;
   updatedAt: string;
   lastShoppedAt: string | null;

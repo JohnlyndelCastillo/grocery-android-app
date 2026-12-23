@@ -8,12 +8,13 @@ interface ReceiptDetailProps {
   onDelete(): void;
 }
 
-// A saved trip, top to bottom: when, the total, each line, how it compared with that day's budget, and Delete.
+// A saved trip, top to bottom: when, the total, each line, how it compared with its budget, and Delete.
 // It is a snapshot, so it uses the currency the trip was made in, not the one selected now.
 export function ReceiptDetail({ receipt, onDelete }: ReceiptDetailProps) {
   if (!receipt) return null;
   const money = makeMoney(receipt.currency);
   const status = budgetStatus(receipt.total, receipt.budget);
+  const hasTripBudget = receipt.budgetScope === "trip";
   const over = status.state === "over";
   const savedRemaining = receipt.remainingBudgetAtTime;
   const hasSavedRemaining = typeof savedRemaining === "number";
@@ -47,13 +48,13 @@ export function ReceiptDetail({ receipt, onDelete }: ReceiptDetailProps) {
       </ul>
 
       {receipt.budget !== null && (
-        <section id="receipt-budget" className="receipt-budget" aria-label="Budget that day">
+        <section id="receipt-budget" className="receipt-budget" aria-label={hasTripBudget ? "Trip budget" : "Daily budget"}>
           <div className="flex items-baseline justify-between gap-3 py-1 text-body">
-            <span>Today’s budget</span>
+            <span>{hasTripBudget ? "Trip budget" : "Daily budget"}</span>
             <span className="num font-medium text-ink">{money.format(receipt.budget)}</span>
           </div>
           <div className="flex items-baseline justify-between gap-3 py-1 text-body">
-            <span>{remainingOver ? "Over by" : hasSavedRemaining ? "Left after this trip" : "Left for today"}</span>
+            <span>{remainingOver ? "Over by" : hasTripBudget ? "Left after this trip" : "Left for that day"}</span>
             <span className={`num font-medium ${remainingOver ? "text-[var(--color-danger)]" : "text-green"}`}>{money.format(remainingAmount)}</span>
           </div>
         </section>

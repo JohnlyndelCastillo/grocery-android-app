@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { STORE_COLORS } from "../../domain/lists";
 import type { Store } from "../../domain/types";
 
@@ -45,7 +46,7 @@ export function StoreManagerDialog({ open, stores, onClose, onAdd, onRename, onR
         <div className="flex items-center justify-between gap-3 px-1">
           <h2 id="store-manager-title" className="m-0 text-sheet font-medium">Stores</h2>
           <button id="store-manager-close" className="tap grid place-items-center rounded-xl bg-transparent text-ink" type="button" aria-label="Close stores" onClick={onClose}>
-            <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            <X className="size-5" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
         <p className="mb-4 mt-1 px-1 text-label text-muted">Group lists by store. Removing a store keeps its lists and receipts.</p>
@@ -98,7 +99,7 @@ export function StoreManagerDialog({ open, stores, onClose, onAdd, onRename, onR
                     }}
                   />
                   <button id={`store-delete-${store.id}`} className="tap grid place-items-center rounded-xl bg-transparent text-[var(--color-danger)]" type="button" aria-label={`Delete ${store.name}`} onClick={() => onDelete(store.id)}>
-                    <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    <X className="size-4" strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 pl-5">

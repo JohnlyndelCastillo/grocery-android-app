@@ -36,6 +36,7 @@ export function buildReceipt(
     lines: bought.map(({ name, qty, price }) => ({ name, qty, price })),
     total: cartTotal(items),
     budget,
+    budgetScope: "trip",
     listId,
     listName,
     storeName,

@@ -4,23 +4,23 @@ import type { Money } from "../format";
 interface SummaryCardProps {
   cartTotal: string;
   plannedTotal: string;
-  /** Today's budget, or null when none is set. */
-  budget: number | null;
+  /** Budget for the current shopping trip, or null when none is set. */
+  tripBudget: number | null;
   status: BudgetStatus;
   money: Money;
   onOpenBudget(): void;
 }
 
 // The list's outlined totals card, followed by quiet budget chips. The whole budget row opens the sheet.
-export function SummaryCard({ cartTotal, plannedTotal, budget, status, money, onOpenBudget }: SummaryCardProps) {
+export function SummaryCard({ cartTotal, plannedTotal, tripBudget, status, money, onOpenBudget }: SummaryCardProps) {
   const over = status.state === "over";
   const remaining =
-    budget === null ? "Set budget" : over ? `${money.format(status.amount)} over` : `${money.format(status.amount)} left`;
+    tripBudget === null ? "Set budget" : over ? `${money.format(status.amount)} over` : `${money.format(status.amount)} left`;
 
   return (
     <section id="list-summary" className="summary-card" aria-label="List totals">
       <div className="totals flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div id="cart-card" className="total-card min-w-0" aria-label={`In your cart ${cartTotal}${over ? ", over today's budget" : ""}`}>
+        <div id="cart-card" className="total-card min-w-0" aria-label={`In your cart ${cartTotal}${over ? ", over this trip's budget" : ""}`}>
           <span className="summary-label">In your cart</span>
           <strong className="num block text-total font-medium text-green">{cartTotal}</strong>
         </div>
@@ -35,10 +35,10 @@ export function SummaryCard({ cartTotal, plannedTotal, budget, status, money, on
         className="budget-inline flex flex-wrap"
         type="button"
         onClick={onOpenBudget}
-        aria-label="Edit today's budget"
+        aria-label="Edit this trip's budget"
       >
-        <span id="budget-chip" className="budget-chip">Today’s budget · <strong className="num font-medium">{budget === null ? "Not set" : money.format(budget)}</strong></span>
-        <span id="budget-status" className={`remaining-chip ml-auto ${budget === null ? "is-quiet" : over ? "is-over" : ""}`}>{remaining}</span>
+        <span id="budget-chip" className="budget-chip">Trip budget · <strong className="num font-medium">{tripBudget === null ? "Not set" : money.format(tripBudget)}</strong></span>
+        <span id="budget-status" className={`remaining-chip ml-auto ${tripBudget === null ? "is-quiet" : over ? "is-over" : ""}`}>{remaining}</span>
       </button>
     </section>
   );

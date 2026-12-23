@@ -7,6 +7,10 @@ import type { Money } from "../format";
 interface ShoppingListProps {
   allItems: Item[];
   visibleItems: Item[];
+  checkAllItems?: Item[];
+  emptyMessage?: string;
+  searchActive?: boolean;
+  onClearSearch?(): void;
   activeTab: Tab;
   selectedIds: Set<string>;
   selectionMode: boolean;
@@ -24,24 +28,23 @@ interface ShoppingListProps {
   onSwipeDelete(id: string, name: string): void;
 }
 
-export function ShoppingList({ allItems, visibleItems, activeTab, selectedIds, selectionMode, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
+export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems, emptyMessage, searchActive = false, onClearSearch, activeTab, selectedIds, selectionMode, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
   const [swipedId, setSwipedId] = useState<string | null>(null);
   const checkAllRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
-  const neededCount = allItems.filter((item) => !item.checked).length;
   const selectedVisibleCount = visibleItems.filter((item) => selectedIds.has(item.id)).length;
-  const doneCount = allItems.length - neededCount;
+  const checkedForAll = checkAllItems.filter((item) => item.checked).length;
 
   useEffect(() => {
-    if (checkAllRef.current) checkAllRef.current.indeterminate = doneCount > 0 && doneCount < allItems.length;
+    if (checkAllRef.current) checkAllRef.current.indeterminate = checkedForAll > 0 && checkedForAll < checkAllItems.length;
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleItems.length;
-  }, [allItems.length, doneCount, selectedVisibleCount, visibleItems.length]);
+  }, [checkAllItems.length, checkedForAll, selectedVisibleCount, visibleItems.length]);
 
   return (
     <section className="list-section" aria-label="Your list">
       <div className="list-toolbar">
         <label className="tap inline-flex items-center gap-2.5 pr-2 text-label font-medium text-muted">
-          <input ref={checkAllRef} id="check-all" type="checkbox" checked={allItems.length > 0 && doneCount === allItems.length} onChange={(event) => onCheckAll(event.currentTarget.checked)} />
+          <input ref={checkAllRef} id="check-all" type="checkbox" checked={checkAllItems.length > 0 && checkedForAll === checkAllItems.length} onChange={(event) => onCheckAll(event.currentTarget.checked)} />
           Mark all in cart
         </label>
         <button id="toggle-select" className="tap rounded-xl bg-transparent px-3 text-label font-medium text-ink" type="button" onClick={onToggleSelection}>
@@ -80,7 +83,8 @@ export function ShoppingList({ allItems, visibleItems, activeTab, selectedIds, s
         ))}
       </ul>
       <p id="empty-state" className="empty-state list-empty-state" hidden={visibleItems.length > 0}>
-        {allItems.length === 0 ? "Your list is empty." : activeTab === "needed" ? "Everything is in your cart." : "No items in your cart yet."}
+        {emptyMessage ?? (allItems.length === 0 ? "Your list is empty." : activeTab === "needed" ? "Everything is in your cart." : "No items in your cart yet.")}
+        {searchActive && onClearSearch && <button className="text-link mt-2 block w-full" type="button" onClick={onClearSearch}>Clear search</button>}
       </p>
     </section>
   );

@@ -15,6 +15,7 @@ describe("buildReceipt", () => {
       lines: [{ name: "Rice", qty: 2, price: 50 }],
       total: 100,
       budget: 150,
+      budgetScope: "trip",
       listId: null,
       listName: null,
       storeName: null,

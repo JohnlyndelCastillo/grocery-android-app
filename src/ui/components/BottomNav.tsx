@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { History, House, List, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import type { AppTab } from "../routes";
 
 interface BottomNavProps {
@@ -6,33 +6,33 @@ interface BottomNavProps {
   onNavigate(tab: AppTab): void;
 }
 
-const items: { tab: AppTab; label: string; icon: ReactNode }[] = [
+const items: { tab: AppTab; label: string; icon: LucideIcon }[] = [
   {
     tab: "home",
     label: "Home",
-    icon: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9.5 21v-6h5v6" /></>,
+    icon: House,
   },
   {
     tab: "lists",
     label: "Lists",
-    icon: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></>,
+    icon: List,
   },
   {
     tab: "history",
     label: "History",
-    icon: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></>,
+    icon: History,
   },
   {
     tab: "settings",
     label: "Settings",
-    icon: <><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="2" /><circle cx="16" cy="12" r="2" /><circle cx="10" cy="18" r="2" /></>,
+    icon: SlidersHorizontal,
   },
 ];
 
 export function BottomNav({ active, onNavigate }: BottomNavProps) {
   return (
     <nav id="bottom-nav" className="bottom-nav" aria-label="Main navigation">
-      {items.map(({ tab, label, icon }) => {
+      {items.map(({ tab, label, icon: Icon }) => {
         const selected = tab === active;
         return (
           <button
@@ -44,7 +44,7 @@ export function BottomNav({ active, onNavigate }: BottomNavProps) {
             onClick={() => onNavigate(tab)}
           >
             <span className="nav-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+              <Icon size={21} strokeWidth={1.8} />
             </span>
             {label}
           </button>

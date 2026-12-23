@@ -23,7 +23,7 @@ afterEach(() => {
 
 function setup(items: Item[] = [], budget: number | null = null) {
   const test = makeStorage(makeState({ lists: [makeList("My list", items)], activeListId: "list-1" }), budget);
-  window.location.hash = "#/";
+  window.location.hash = "#/lists/list-1";
   const root = document.createElement("div");
   document.body.replaceChildren(root);
   act(() => { unmount = mountApp(root, test.storage); });
@@ -44,10 +44,10 @@ describe("budget sheet", () => {
   it("builds the budget sheet from the design: handle, title and close, the explanation, a labeled field", () => {
     const { q } = setup([{ ...rice, checked: true }], 500);
     const sheet = q("#budget-sheet");
-    expect(q("#budget-sheet-title").textContent).toBe("Today’s budget");
+    expect(q("#budget-sheet-title").textContent).toBe("Budget for this trip");
     expect(q("#budget-sheet-title").className).toContain("text-sheet");
-    expect(sheet.textContent).toContain("Resets every day. Leave empty for no limit.");
-    expect(sheet.querySelector("label[for=budget-input]")!.textContent).toBe("Spending limit");
+    expect(sheet.textContent).toContain("Applies to this shopping trip. Leave empty for no limit.");
+    expect(sheet.querySelector("label[for=budget-input]")!.textContent).toBe("Trip limit");
     expect(sheet.textContent).toContain("PHP"); // the currency prefix inside the field
     expect(q<HTMLInputElement>("#budget-input").inputMode).toBe("decimal");
     expect(q("#budget-input").className).toContain("min-h-[56px]"); // 56dp field
@@ -60,19 +60,19 @@ describe("budget sheet", () => {
   });
 
   it("has a 48dp Close that dismisses the sheet without saving", () => {
-    const { q, click, storage } = setup([], 100);
-    click("#home-budget-card");
+    const { q, click, saved } = setup([], 100);
+    click("#budget-row");
     expect(q("#close-budget").className).toMatch(/(^|\s)tap(\s|$)/);
     expect(q("#close-budget").getAttribute("aria-label")).toBe("Close");
     q<HTMLInputElement>("#budget-input").value = "999";
     click("#close-budget");
     expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(false);
-    expect(storage.saveDailyBudget).not.toHaveBeenCalled();
+    expect(saved().lists[0].tripBudget).toBe(100);
   });
 
   it("shows what Save would leave in a Remaining row, for every state", () => {
     const { q, click, type } = setup([{ ...rice, checked: true }], 500);
-    click("#home-budget-card");
+    click("#budget-row");
     expect(q("#budget-preview").textContent).toBe("RemainingPHP\u00a0400"); // saved budget 500, 100 in the cart
     expect(q("#budget-preview").className).toContain("--color-budget-surface");
 
@@ -95,7 +95,7 @@ describe("budget sheet", () => {
 
   it("has a full-width Save and a quiet Clear budget that is not red, shown only when a budget exists", () => {
     const withBudget = setup([], 100);
-    withBudget.click("#home-budget-card");
+    withBudget.click("#budget-row");
     const save = withBudget.q("#budget-form button[type=submit]");
     expect(save.textContent).toBe("Save");
     expect(save.className).toMatch(/(^|\s)tap(\s|$)/);
@@ -112,18 +112,18 @@ describe("budget sheet", () => {
   });
 
   it("saves a budget and closes, then clears it from the sheet", () => {
-    const { q, click, type, submit, storage } = setup([{ ...rice, checked: true }], 500);
-    click("#home-budget-card");
+    const { q, click, type, submit, saved } = setup([{ ...rice, checked: true }], 500);
+    click("#budget-row");
     type("300");
     submit();
-    expect(storage.saveDailyBudget).toHaveBeenLastCalledWith(300);
+    expect(saved().lists[0].tripBudget).toBe(300);
     expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(false);
-    expect(q("#home-budget-amount").textContent).toBe("PHP\u00a0200");
+    expect(q("#budget-chip").textContent).toBe("Trip budget · PHP\u00a0300");
 
-    click("#home-budget-card");
+    click("#budget-row");
     click("#clear-budget");
-    expect(storage.saveDailyBudget).toHaveBeenLastCalledWith(null);
-    expect(q("#home-budget-amount").textContent).toBe("No limit");
+    expect(saved().lists[0].tripBudget).toBeNull();
+    expect(q("#budget-chip").textContent).toBe("Trip budget · Not set");
   });
 
   it("keeps the whole sheet reachable with the keyboard open: it scrolls, and the field is brought into view", () => {
@@ -134,7 +134,7 @@ describe("budget sheet", () => {
       expect(sheet.className).toContain("max-h-[100dvh]"); // the visible area, which the keyboard shrinks
       expect(sheet.className).toContain("overflow-y-auto");
       expect(sheet.className).toContain("overscroll-behavior:contain");
-      click("#home-budget-card");
+      click("#budget-row");
       const scrollIntoView = vi.fn();
       const input = q<HTMLInputElement>("#budget-input");
       input.scrollIntoView = scrollIntoView;

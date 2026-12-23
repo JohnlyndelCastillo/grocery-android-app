@@ -1,3 +1,4 @@
+import { ArrowLeft, Check, ExternalLink } from "lucide-react";
 import { version } from "../../../package.json";
 import type { CurrencyCode } from "../../domain/types";
 import { ChevronIcon, SettingsGroup, SettingsRow } from "./SettingsGroup";
@@ -61,9 +62,7 @@ export function SettingsPage({ currency, view, onCurrencyChange, onViewChange }:
         <>
           <header className="settings-header">
             <button id="close-settings" className="tap grid shrink-0 place-items-center rounded-xl bg-transparent p-0 text-ink" type="button" aria-label="Back to Settings" onClick={handleBack}>
-              <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
+              <ArrowLeft className="size-6" strokeWidth={2} aria-hidden="true" />
             </button>
             <h1 id="settings-title" className="m-0 min-w-0 text-title font-medium text-ink">{titles[view]}</h1>
           </header>
@@ -76,7 +75,7 @@ export function SettingsPage({ currency, view, onCurrencyChange, onViewChange }:
                     <SettingsRow key={code} id={`currency-option-${code}`} role="radio" checked={currency === code} onClick={() => onCurrencyChange(code)}>
                       <span>{label}</span>
                       {currency === code && (
-                        <svg className="size-5 text-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                        <Check className="size-5 text-green" strokeWidth={2.5} aria-hidden="true" />
                       )}
                     </SettingsRow>
                   ))}
@@ -93,7 +92,7 @@ export function SettingsPage({ currency, view, onCurrencyChange, onViewChange }:
                 </SettingsRow>
                 <SettingsRow href={releaseUrl}>
                   <span>What’s new</span>
-                  <svg className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                  <ExternalLink className="size-5 shrink-0 text-muted" strokeWidth={2} aria-hidden="true" />
                 </SettingsRow>
               </SettingsGroup>
             </div>

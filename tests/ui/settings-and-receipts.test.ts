@@ -175,8 +175,8 @@ describe("Receipt detail", () => {
     openReceipt();
     const card = q("#receipt-budget");
     expect(card.className).toContain("receipt-budget");
-    expect(card.textContent).toContain(`Today’s budgetPHP${NBSP}12,000`);
-    expect(card.textContent).toContain(`Left for todayPHP${NBSP}9,500`);
+    expect(card.textContent).toContain(`Trip budgetPHP${NBSP}12,000`);
+    expect(card.textContent).toContain(`Left after this tripPHP${NBSP}9,500`);
     const left = q("#receipt-budget div:last-child span:last-child"); // anchored on the card, so it can't match an outer element
     expect(left.textContent).toBe(`PHP${NBSP}9,500`);
     expect(left.className).toContain("text-green");
@@ -189,7 +189,7 @@ describe("Receipt detail", () => {
     expect(q("#receipt-budget div:last-child span:last-child").className).toContain("--color-danger");
   });
 
-  it("hides the budget card when no budget was set that day", () => {
+  it("hides the budget card when no trip budget was set", () => {
     const { q, openReceipt } = setup([{ ...trip, budget: null }]);
     openReceipt();
     expect(q("#receipt-budget")).toBeNull();

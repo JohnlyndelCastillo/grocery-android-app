@@ -1,47 +1,61 @@
+import { useState } from "react";
+import { ListFilter, Search } from "lucide-react";
+
 interface SearchFieldProps {
   id: string;
   label: string;
   placeholder: string;
+  value: string;
+  onChange(value: string): void;
 }
 
-export function SearchField({ id, label, placeholder }: SearchFieldProps) {
+export function SearchField({ id, label, placeholder, value, onChange }: SearchFieldProps) {
   return (
     <label className="search-field">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-4-4" />
-      </svg>
-      <input id={id} type="search" aria-label={label} placeholder={placeholder} />
+      <Search strokeWidth={1.8} aria-hidden="true" />
+      <input id={id} type="search" aria-label={label} placeholder={placeholder} value={value} onChange={(event) => onChange(event.currentTarget.value)} />
     </label>
   );
+}
+
+export interface SearchFilterOption {
+  value: string;
+  label: string;
 }
 
 interface SearchFiltersProps {
   id: string;
   label: string;
   placeholder: string;
-  filters: string[];
+  filters: SearchFilterOption[];
+  query: string;
+  activeFilter: string;
+  onQueryChange(query: string): void;
+  onFilterChange(filter: string): void;
 }
 
-/** Visual search and filter controls. Filtering behavior is intentionally not wired yet. */
-export function SearchFilters({ id, label, placeholder, filters }: SearchFiltersProps) {
+export function SearchFilters({ id, label, placeholder, filters, query, activeFilter, onQueryChange, onFilterChange }: SearchFiltersProps) {
+  const [filtersVisible, setFiltersVisible] = useState(true);
+
   return (
     <div id={id} className="search-controls">
       <div className="search-row">
-        <SearchField id={`${id}-input`} label={label} placeholder={placeholder} />
-        <button className="search-filter-button" type="button" aria-label={`Filter ${label.toLowerCase()}`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 7h16M7 12h10m-7 5h4" />
-            <circle cx="8" cy="7" r="1.5" fill="currentColor" stroke="none" />
-            <circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none" />
-            <circle cx="11" cy="17" r="1.5" fill="currentColor" stroke="none" />
-          </svg>
+        <SearchField id={`${id}-input`} label={label} placeholder={placeholder} value={query} onChange={onQueryChange} />
+        <button
+          className="search-filter-button"
+          type="button"
+          aria-label={`${filtersVisible ? "Hide" : "Show"} ${label.toLowerCase()} filters`}
+          aria-expanded={filtersVisible}
+          aria-controls={`${id}-filter-options`}
+          onClick={() => setFiltersVisible((visible) => !visible)}
+        >
+          <ListFilter strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
-      <div className="filter-chips" role="group" aria-label={`${label} filters`}>
-        {filters.map((filter, index) => (
-          <button key={filter} className={`filter-chip${index === 0 ? " active" : ""}`} type="button" aria-pressed={index === 0}>
-            {filter}
+      <div id={`${id}-filter-options`} className="filter-chips" role="group" aria-label={`${label} filters`} hidden={!filtersVisible}>
+        {filters.map((filter) => (
+          <button key={filter.value} className={`filter-chip${filter.value === activeFilter ? " active" : ""}`} type="button" data-filter={filter.value} aria-pressed={filter.value === activeFilter} onClick={() => onFilterChange(filter.value)}>
+            {filter.label}
           </button>
         ))}
       </div>

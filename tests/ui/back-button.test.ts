@@ -161,7 +161,8 @@ describe("Back button in the app", () => {
 
   it("closes the budget sheet first, without leaving the screen", async () => {
     const { q, click } = await setup();
-    click("#home-budget-card");
+    click(".active-list button");
+    click("#budget-row");
     expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(true);
     pressBack();
     expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(false);

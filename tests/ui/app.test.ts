@@ -50,7 +50,8 @@ describe("Home", () => {
   it("offers a clear first step when there are no lists", () => {
     const { q, click } = setup();
     expect(q("#home-page")).not.toBeNull();
-    expect(q("#home-budget-amount").textContent).toBe("No limit");
+    expect(q("#home-month-spending").textContent).toBe("PHP\u00a00");
+    expect(q("#home-monthly-summary").textContent).toContain("No completed trips this month yet.");
     expect(q("#home-page").textContent).toContain("No lists yet");
     click("#home-create-first-list");
     expect(q<HTMLDialogElement>("#list-dialog").open).toBe(true);
@@ -69,31 +70,19 @@ describe("Home", () => {
     expect(window.location.hash).toContain("#/lists/");
   });
 
-  it("summarizes today's budget from receipts plus the active cart", () => {
+  it("summarizes this month's completed trips without including the active cart", () => {
     const today = new Date().toISOString();
     const state = stateWith([{ ...rice, checked: true }, eggs], {
-      receipts: [makeReceipt({ id: "r1", finishedAt: today, total: 50 })],
+      receipts: [
+        makeReceipt({ id: "r1", finishedAt: today, total: 50 }),
+        makeReceipt({ id: "usd", finishedAt: today, total: 5, currency: "USD" }),
+      ],
     });
-    const { q } = setup({ state, budget: 500 });
-    expect(q("#home-budget-amount").textContent).toBe("PHP\u00a0350");
-    expect(q("#home-page").textContent).toContain("left of PHP\u00a0500");
-    expect(q("#home-page").textContent).toContain("Spent PHP\u00a0150");
-    expect(q("#home-page").textContent).toContain("30% used");
-    expect(q("[role=progressbar]").getAttribute("aria-valuenow")).toBe("30");
-  });
-
-  it("flags an over-budget day and caps the progress bar at 100%", () => {
-    const { q } = setup({ state: stateWith([{ ...rice, checked: true }]), budget: 50 });
-    expect(q("#home-budget-amount").textContent).toBe("PHP\u00a050");
-    expect(q("#home-budget-amount").className).toContain("is-over");
-    expect(q("#home-page").textContent).toContain("over of PHP\u00a050");
-    expect(q("[role=progressbar]").getAttribute("aria-valuenow")).toBe("100");
-  });
-
-  it("opens the budget sheet from the whole budget card", () => {
-    const { q, click } = setup({ budget: 100 });
-    click("#home-budget-card");
-    expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(true);
+    const { q } = setup({ state });
+    expect(q("#home-month-spending").textContent).toBe("PHP\u00a050");
+    expect(q("#home-monthly-summary").textContent).toContain("1 trip completed");
+    expect(q("#home-page").textContent).toContain("1 receipt is in another currency and not counted");
+    expect(q("#home-page").textContent).not.toContain("Today’s budget");
   });
 
   it("offers the list with work in progress, and opens it", () => {
@@ -153,6 +142,33 @@ describe("Lists", () => {
     expect(groups[1].textContent).toContain("Bakery run");
     expect(groups[2].textContent).toContain("No store");
     expect(groups[2].textContent).toContain("Loose list");
+  });
+
+  it("searches lists, filters archived lists and can hide the filter chips", () => {
+    const next = state();
+    next.lists.push(makeList("Archived shop", [], { id: "archived-list", archivedAt: "2026-11-10T00:00:00.000Z" }));
+    const { q, click, type } = setup({ state: next, hash: "#/lists" });
+
+    type("#lists-search-controls-input", "market");
+    expect(q(".store-group").textContent).toContain("Market run");
+    expect(q("#lists-page").textContent).not.toContain("Bakery run");
+    expect(q("#lists-page").textContent).not.toContain("Archived shop");
+
+    type("#lists-search-controls-input", "");
+    click('[data-filter="archived"]');
+    expect(q("#lists-page").textContent).toContain("Archived shop");
+    expect(q("#lists-page").textContent).not.toContain("Market run");
+
+    click(".search-filter-button");
+    expect(q<HTMLElement>("#lists-search-controls-filter-options").hidden).toBe(true);
+  });
+
+  it("shows a clear action when no lists match", () => {
+    const { q, click, type } = setup({ state: state(), hash: "#/lists" });
+    type("#lists-search-controls-input", "does not exist");
+    expect(q("#lists-no-results").textContent).toContain("No lists match");
+    click("#lists-no-results button");
+    expect(q("#lists-page").textContent).toContain("Market run");
   });
 
   it("opens a list card", () => {
@@ -283,6 +299,36 @@ describe("List detail", () => {
     expect(q("#list").textContent).toContain("Rice");
     expect(q("#list").textContent).toContain("Eggs");
     expect(q("#finish-trip")).not.toBeNull();
+  });
+
+  it("searches item names within the selected tab and updates matching counts", () => {
+    const { q, click, type } = detail([rice, eggs, makeItem({ id: "3", name: "Ripe mango", checked: true })]);
+    type("#search-list-items", "rice");
+    expect(q("#list").textContent).toContain("Rice");
+    expect(q("#list").textContent).not.toContain("Eggs");
+    expect(q("#needed-tab").textContent).toContain("Still needed 1");
+    expect(q("#cart-tab").textContent).toContain("In cart 0");
+
+    click("#cart-tab");
+    expect(q("#empty-state").textContent).toContain("No matching items in this tab.");
+    click("#empty-state button");
+    expect(q("#list").textContent).toContain("Ripe mango");
+  });
+
+  it("limits mark-all and bulk delete to the current search results", () => {
+    const { q, click, type, saved } = detail([rice, eggs]);
+    type("#search-list-items", "rice");
+    click("#check-all");
+    expect(saved().lists[0].items.map((item) => [item.name, item.checked])).toEqual([["Rice", true], ["Eggs", false]]);
+
+    type("#search-list-items", "");
+    type("#search-list-items", "egg");
+    click("#toggle-select");
+    click("#select-all");
+    expect(q("#delete-selected").textContent).toBe("Delete selected (1)");
+    click("#delete-selected");
+    click("#confirm-delete");
+    expect(saved().lists[0].items.map((item) => item.name)).toEqual(["Rice"]);
   });
 
   it("says why the list is empty on both tabs", () => {
@@ -429,7 +475,7 @@ describe("List detail", () => {
 
   it("shows the budget row and opens the sheet from it", () => {
     const { q, click } = setup({ state: stateWith([{ ...rice, checked: true }]), budget: 500, hash: "#/lists/list-1" });
-    expect(q("#budget-row").textContent).toContain("PHP\u00a0500");
+    expect(q("#budget-row").textContent).toContain("Trip budget · PHP\u00a0500");
     expect(q("#budget-status").textContent).toBe("PHP\u00a0400 left");
     click("#budget-row");
     expect(q<HTMLDialogElement>("#budget-sheet").open).toBe(true);
@@ -511,8 +557,8 @@ describe("Settings and routing", () => {
 describe("History", () => {
   const receipts = [
     makeReceipt({ id: "r1", storeName: "Market", finishedAt: "2026-11-20T10:00:00.000Z", total: 250, budget: 500, lines: [{ name: "Rice", qty: 2, price: 50 }, { name: "Milk", qty: 1, price: 150 }] }),
-    makeReceipt({ id: "r2", listName: "Bakery run", finishedAt: "2026-11-02T10:00:00.000Z", total: 100 }),
-    makeReceipt({ id: "r3", finishedAt: "2026-10-15T10:00:00.000Z", total: 75 }),
+    makeReceipt({ id: "r2", listName: "Bakery run", finishedAt: "2026-11-02T10:00:00.000Z", total: 100, lines: [{ name: "Bread", qty: 1, price: 100 }] }),
+    makeReceipt({ id: "r3", finishedAt: "2026-10-15T10:00:00.000Z", total: 75, lines: [] }),
   ];
 
   it("groups receipts by month with a monthly summary", () => {
@@ -525,6 +571,37 @@ describe("History", () => {
       expect(q("#receipts-list").textContent).toContain("Bakery run");
       expect(q("#history-page").textContent).toContain("2 trips");
       expect(q("#history-page").textContent).toContain("PHP\u00a0350");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("searches receipts and switches between month and store views", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 22, 12, 0, 0));
+    try {
+      const { q, click, type } = setup({ state: makeState({ receipts }), hash: "#/history" });
+      type("#history-search-controls-input", "bread");
+      expect(q("#receipts-list").textContent).toContain("Bakery run");
+      expect(q("#receipts-list").textContent).not.toContain("Market");
+
+      type("#history-search-controls-input", "");
+      click('[data-filter="this-month"]');
+      expect(q("#receipts-list").textContent).toContain("Market");
+      expect(q("#receipts-list").textContent).toContain("Bakery run");
+      expect(q("#receipts-list").textContent).not.toContain("Shopping trip");
+
+      click('[data-filter="by-store"]');
+      expect(q('[aria-label="Market receipts"]')).not.toBeNull();
+      expect(q('[aria-label="No store receipts"]')).not.toBeNull();
+      expect(q("#history-page").textContent).toContain("2 trips");
+      expect(q("#history-page").textContent).toContain("PHP\u00a0350");
+
+      type("#history-search-controls-input", "no such receipt");
+      expect(q("#receipts-no-results").textContent).toContain("No receipts match");
+      expect(q(".history-summary").textContent).toContain("PHP\u00a0350");
+      click("#receipts-no-results button");
+      expect(q("#receipts-list").textContent).toContain("Market");
     } finally {
       vi.useRealTimers();
     }

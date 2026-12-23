@@ -33,12 +33,12 @@ describe("useGroceryList: derived values", () => {
     expect(result.current.visibleItems.map((i) => i.name)).toEqual(["Rice"]);
   });
 
-  it("reports over budget once today's spending passes the budget", () => {
+  it("reports when the current trip cart passes its budget", () => {
     expect(setup([rice, eggs], 150).result.current.overBudget).toBe(false);
     expect(setup([rice, eggs], 50).result.current.overBudget).toBe(true);
   });
 
-  it("includes today's same-currency receipts in the budget status", () => {
+  it("keeps other receipts out of the current trip budget status", () => {
     const test = makeStorage(
       makeState({
         lists: [makeList("My list", [rice])],
@@ -49,7 +49,7 @@ describe("useGroceryList: derived values", () => {
     );
     const { result } = renderHook(() => useGroceryList(test.storage));
     expect(result.current.spentToday.amount).toBe(250);
-    expect(result.current.budgetStatus).toEqual({ state: "over", amount: 50 });
+    expect(result.current.budgetStatus).toEqual({ state: "left", amount: 100 });
   });
 
   it("shows a selected list even when it is not the active one", () => {
@@ -143,17 +143,39 @@ describe("useGroceryList: selecting and deleting", () => {
 });
 
 describe("useGroceryList: budget and currency", () => {
-  it("saves a valid budget, ignores an invalid one, and clears on empty", () => {
-    const { result, storage } = setup();
-    act(() => result.current.saveBudget("120"));
-    expect(result.current.dailyBudget).toBe(120);
-    expect(storage.saveDailyBudget).toHaveBeenLastCalledWith(120);
+  it("moves a saved daily budget onto the active list once", () => {
+    const legacyList = makeList("Legacy list", [rice]);
+    const test = makeStorage(makeState({ lists: [legacyList], activeListId: legacyList.id }), 300);
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    expect(result.current.tripBudget).toBe(300);
+    expect(test.saved().lists[0].tripBudget).toBe(300);
+    expect(test.storage.saveDailyBudget).toHaveBeenLastCalledWith(null);
+  });
 
-    act(() => result.current.saveBudget("-5"));
-    expect(result.current.dailyBudget).toBe(120);
+  it("keeps trip budgets separate when switching lists", () => {
+    const first = makeList("First", [rice], { id: "first", tripBudget: 100 });
+    const second = makeList("Second", [eggs], { id: "second", tripBudget: 250 });
+    const test = makeStorage(makeState({ lists: [first, second], activeListId: first.id }));
+    const firstHook = renderHook(() => useGroceryList(test.storage, "first"));
+    const secondHook = renderHook(() => useGroceryList(test.storage, "second"));
+    expect(firstHook.result.current.tripBudget).toBe(100);
+    expect(secondHook.result.current.tripBudget).toBe(250);
+    act(() => firstHook.result.current.saveTripBudget("125"));
+    expect(firstHook.result.current.tripBudget).toBe(125);
+    expect(secondHook.result.current.tripBudget).toBe(250);
+  });
 
-    act(() => result.current.saveBudget(""));
-    expect(result.current.dailyBudget).toBeNull();
+  it("saves a trip budget, ignores an invalid one, and clears on empty", () => {
+    const { result, saved } = setup();
+    act(() => result.current.saveTripBudget("120"));
+    expect(result.current.tripBudget).toBe(120);
+    expect(saved().lists[0].tripBudget).toBe(120);
+
+    act(() => result.current.saveTripBudget("-5"));
+    expect(result.current.tripBudget).toBe(120);
+
+    act(() => result.current.saveTripBudget(""));
+    expect(result.current.tripBudget).toBeNull();
   });
 
   it("switches to a supported currency and rejects anything else", () => {
@@ -178,6 +200,7 @@ describe("useGroceryList: finishing a trip", () => {
       lines: [{ name: "Rice", qty: 2, price: 50 }],
       total: 100,
       budget: 150,
+      budgetScope: "trip",
       currency: "PHP",
       listId: "list-1",
       listName: "My list",
@@ -185,6 +208,8 @@ describe("useGroceryList: finishing a trip", () => {
       remainingBudgetAtTime: 50,
     });
     expect(saved().receipts).toHaveLength(1);
+    expect(result.current.tripBudget).toBeNull();
+    expect(saved().lists[0].tripBudget).toBeNull();
     expect(result.current.doneCount).toBe(0);
     expect(result.current.items).toHaveLength(2); // the list itself is kept
     expect(result.current.activeList?.lastShoppedAt).not.toBeNull();

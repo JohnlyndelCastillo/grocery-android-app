@@ -37,7 +37,7 @@ describe("makeMoney", () => {
 describe("budget messages", () => {
   const php = makeMoney("PHP");
   it("use the same format", () => {
-    expect(budgetMessage({ state: "left", amount: 400 }, php)).toBe(`PHP${NBSP}400 left for today`);
-    expect(budgetMessage({ state: "over", amount: 20.5 }, php)).toBe(`PHP${NBSP}20.50 over today’s budget`);
+    expect(budgetMessage({ state: "left", amount: 400 }, php)).toBe(`PHP${NBSP}400 left for this trip`);
+    expect(budgetMessage({ state: "over", amount: 20.5 }, php)).toBe(`PHP${NBSP}20.50 over this trip’s budget`);
   });
 });

@@ -28,10 +28,10 @@ export function makeMoney(currency: CurrencyCode): Money {
 
 export function budgetMessage(s: BudgetStatus, format: Money): string {
   switch (s.state) {
-    case "none": return "Set a limit to track today’s spending.";
-    case "over": return format.format(s.amount) + " over today’s budget";
-    case "exact": return "You’re right at today’s budget.";
-    case "left": return format.format(s.amount) + " left for today";
+    case "none": return "Set a limit to track this trip.";
+    case "over": return format.format(s.amount) + " over this trip’s budget";
+    case "exact": return "You’re right at this trip’s budget.";
+    case "left": return format.format(s.amount) + " left for this trip";
   }
 }
 

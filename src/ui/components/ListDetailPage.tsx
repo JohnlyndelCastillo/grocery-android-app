@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { ChevronLeft, Ellipsis } from "lucide-react";
 import type { ShoppingList as ShoppingListRecord } from "../../domain/types";
+import { filterItems } from "../../domain/search";
 import type { GroceryList } from "../hooks/useGroceryList";
 import { lightTap, successTap } from "../haptics";
 import { AddItemForm } from "./AddItemForm";
@@ -16,16 +19,34 @@ interface ListDetailPageProps {
 }
 
 export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onOpenListActions }: ListDetailPageProps) {
+  const [itemQuery, setItemQuery] = useState("");
   const neededCount = list.items.filter((item) => !item.checked).length;
   const doneCount = list.items.length - neededCount;
   const progress = list.items.length === 0 ? 0 : doneCount / list.items.length;
+  const matchingItems = filterItems(list.items, itemQuery);
+  const neededMatches = matchingItems.filter((item) => !item.checked).length;
+  const cartMatches = matchingItems.filter((item) => item.checked).length;
+  const visibleItems = matchingItems.filter((item) => app.activeTab === "needed" ? !item.checked : item.checked);
+  const searchActive = itemQuery.trim().length > 0;
+  const emptyMessage = searchActive && list.items.length > 0
+    ? "No matching items in this tab."
+    : list.items.length === 0
+      ? "Your list is empty."
+      : app.activeTab === "needed"
+        ? "Everything is in your cart."
+        : "No items in your cart yet.";
+
+  function changeItemQuery(query: string): void {
+    setItemQuery(query);
+    app.clearSelection();
+  }
 
   return (
     <div id="list-detail-page" className="page flex flex-col">
       <header className="list-header">
         <div className="flex min-w-0 items-center gap-2">
           <button id="back-to-lists" className="icon-button" type="button" aria-label="Back to lists" onClick={onBack}>
-            <svg className="size-[1.125rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            <ChevronLeft className="size-[1.125rem]" strokeWidth={2} aria-hidden="true" />
           </button>
           <div className="min-w-0">
             <h1 id="list-detail-title" className="detail-title">{list.name}</h1>
@@ -33,7 +54,7 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
           </div>
         </div>
         <button id="open-list-actions" className="icon-button" type="button" aria-label="List options" onClick={onOpenListActions}>
-          <svg className="size-[1.125rem]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+          <Ellipsis className="size-[1.125rem]" strokeWidth={2.5} aria-hidden="true" />
         </button>
       </header>
 
@@ -41,7 +62,7 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
         <SummaryCard
           cartTotal={app.cartText}
           plannedTotal={app.plannedText}
-          budget={app.dailyBudget}
+          tripBudget={app.tripBudget}
           status={app.budgetStatus}
           money={app.money}
           onOpenBudget={onOpenBudget}
@@ -59,28 +80,32 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
         </div>
 
         <div className="item-search-row">
-          <SearchField id="search-list-items" label="Search items" placeholder="Search items" />
+          <SearchField id="search-list-items" label="Search items" placeholder="Search items" value={itemQuery} onChange={changeItemQuery} />
         </div>
 
         <div className="segments" role="tablist" aria-label="Items by shopping status">
           <button id="needed-tab" className="segment" type="button" role="tab" aria-controls="list" aria-selected={app.activeTab === "needed"} tabIndex={app.activeTab === "needed" ? 0 : -1} onClick={() => app.changeTab("needed")}>
-            Still needed <span className="num">{neededCount}</span>
+            Still needed <span className="num">{searchActive ? neededMatches : neededCount}</span>
           </button>
           <button id="cart-tab" className="segment" type="button" role="tab" aria-controls="list" aria-selected={app.activeTab === "cart"} tabIndex={app.activeTab === "cart" ? 0 : -1} onClick={() => app.changeTab("cart")}>
-            In cart <span className="num">{doneCount}</span>
+            In cart <span className="num">{searchActive ? cartMatches : doneCount}</span>
           </button>
         </div>
 
         <ShoppingList
           allItems={app.items}
-          visibleItems={app.visibleItems}
+          visibleItems={visibleItems}
+          checkAllItems={searchActive ? visibleItems : app.items}
+          emptyMessage={emptyMessage}
+          searchActive={searchActive && list.items.length > 0}
+          onClearSearch={() => changeItemQuery("")}
           activeTab={app.activeTab}
           selectedIds={app.selectedIds}
           selectionMode={app.selectionMode}
           money={app.money}
           pricePlaceholder={app.currencyLabel}
-          onCheckAll={app.checkAll}
-          onSelectAll={app.selectAllVisible}
+          onCheckAll={(checked) => app.checkAll(checked, searchActive ? visibleItems.map((item) => item.id) : undefined)}
+          onSelectAll={(selected) => app.selectAllVisible(selected, searchActive ? visibleItems.map((item) => item.id) : undefined)}
           onToggleSelection={app.toggleSelectionMode}
           onDeleteSelected={app.requestDeleteSelected}
           onChecked={(id, checked) => {

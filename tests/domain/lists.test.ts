@@ -20,6 +20,7 @@ import {
   renameStore,
   restoreList,
   setActiveList,
+  setListTripBudget,
   storeName,
   updateListItems,
 } from "../../src/domain/lists";
@@ -87,10 +88,19 @@ describe("list helpers", () => {
   });
 
   it("marks a list as shopped", () => {
-    const state = makeState({ lists: [makeList()] });
+    const state = makeState({ lists: [makeList("Budgeted", [], { tripBudget: 500 })] });
     const next = markListShopped(state, "list-1", now);
-    expect(next.lists[0]).toMatchObject({ lastShoppedAt: now.toISOString(), updatedAt: now.toISOString() });
+    expect(next.lists[0]).toMatchObject({ tripBudget: null, lastShoppedAt: now.toISOString(), updatedAt: now.toISOString() });
     expect(markListShopped(state, "missing", now)).toBe(state);
+  });
+
+  it("sets a budget for only the selected trip", () => {
+    const first = makeList("First", [], { id: "first" });
+    const second = makeList("Second", [], { id: "second", tripBudget: 250 });
+    const state = makeState({ lists: [first, second] });
+    const next = setListTripBudget(state, "first", 100, now);
+    expect(next.lists[0]).toMatchObject({ tripBudget: 100, updatedAt: now.toISOString() });
+    expect(next.lists[1]).toBe(second);
   });
 
   it("duplicates a list with new item ids, unchecked, keeping the store", () => {

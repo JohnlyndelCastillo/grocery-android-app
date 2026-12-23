@@ -3,6 +3,7 @@ import { localDateKey, localMonthKey, monthKeyOf } from "../../src/domain/dates"
 import {
   continueList,
   listSummary,
+  monthSpending,
   receiptsByMonth,
   recentReceipts,
   spentToday,
@@ -78,6 +79,23 @@ describe("spentToday", () => {
   it("rounds to cents", () => {
     const list = makeList("Cents", [makeItem({ id: "1", qty: 1, price: 0.1, checked: true }), makeItem({ id: "2", qty: 1, price: 0.2, checked: true })]);
     expect(spentToday(makeState({ lists: [list], activeListId: list.id }), "PHP", now).amount).toBe(0.3);
+  });
+});
+
+describe("monthSpending", () => {
+  it("sums current-month receipts in the selected currency and leaves the active cart out", () => {
+    const receipts = [
+      makeReceipt({ id: "a", finishedAt: iso(new Date(2026, 10, 20, 8)), total: 100, storeName: "Market" }),
+      makeReceipt({ id: "b", finishedAt: iso(new Date(2026, 10, 21, 8)), total: 45, storeName: "Bakery" }),
+      makeReceipt({ id: "usd", finishedAt: iso(new Date(2026, 10, 21, 9)), total: 5, currency: "USD" }),
+      makeReceipt({ id: "old", finishedAt: iso(new Date(2026, 9, 30, 12)), total: 999 }),
+    ];
+    expect(monthSpending(receipts, "PHP", now)).toEqual({
+      total: 145,
+      tripCount: 2,
+      otherCurrencyReceipts: 1,
+      stores: ["Market", "Bakery"],
+    });
   });
 });
 

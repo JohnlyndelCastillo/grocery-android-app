@@ -1,4 +1,4 @@
-import { localDateKey } from "./dates";
+import { localDateKey, localMonthKey } from "./dates";
 import { activeListOf, liveLists, mostRecentList } from "./lists";
 import { cartTotal, checkedCount, plannedTotal } from "./totals";
 import type { AppStateV2, CurrencyCode, Receipt, ShoppingList } from "./types";
@@ -31,6 +31,32 @@ export function spentToday(state: AppStateV2, currency: CurrencyCode, now: Date 
     receiptTotal: Math.round(receiptTotal * 100) / 100,
     cartTotal: cart,
     otherCurrencyReceipts,
+  };
+}
+
+export interface MonthSpending {
+  total: number;
+  tripCount: number;
+  otherCurrencyReceipts: number;
+  stores: string[];
+}
+
+/** Actual receipt spending for the current local month, excluding receipts in other currencies. */
+export function monthSpending(receipts: Receipt[], currency: CurrencyCode, now: Date = new Date()): MonthSpending {
+  const month = localMonthKey(now);
+  const sameCurrency: Receipt[] = [];
+  let otherCurrencyReceipts = 0;
+  for (const receipt of receipts) {
+    const date = new Date(receipt.finishedAt);
+    if (Number.isNaN(date.getTime()) || localMonthKey(date) !== month) continue;
+    if (receipt.currency !== currency) otherCurrencyReceipts += 1;
+    else sameCurrency.push(receipt);
+  }
+  return {
+    total: Math.round(sameCurrency.reduce((sum, receipt) => sum + receipt.total, 0) * 100) / 100,
+    tripCount: sameCurrency.length,
+    otherCurrencyReceipts,
+    stores: [...new Set(sameCurrency.map((receipt) => receipt.storeName).filter((name): name is string => Boolean(name)))],
   };
 }
 

@@ -1,10 +1,10 @@
-import { continueList, listSummary, recentReceipts } from "../../domain/selectors";
+import { continueList, listSummary, monthSpending, recentReceipts } from "../../domain/selectors";
+import { localMonthKey } from "../../domain/dates";
 import type { GroceryList } from "../hooks/useGroceryList";
-import { formatShortDate, formatToday, itemCountLabel, makeMoney } from "../format";
+import { formatMonthLabel, formatShortDate, formatToday, itemCountLabel, makeMoney, tripCountLabel } from "../format";
 
 interface HomePageProps {
   app: GroceryList;
-  onOpenBudget(): void;
   onOpenList(listId: string): void;
   onOpenHistory(): void;
   onOpenReceipt(receiptId: string): void;
@@ -12,44 +12,32 @@ interface HomePageProps {
   onRepeatTrip(): void;
 }
 
-export function HomePage({ app, onOpenBudget, onOpenList, onOpenHistory, onOpenReceipt, onNewList, onRepeatTrip }: HomePageProps) {
-  const budget = app.dailyBudget;
-  const status = app.budgetStatus;
-  const spent = app.spentToday;
-  const over = status.state === "over";
-  const percent = budget === null ? 0 : budget === 0 ? (spent.amount > 0 ? 100 : 0) : Math.min(100, Math.round((spent.amount / budget) * 100));
+export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewList, onRepeatTrip }: HomePageProps) {
+  const currentMonth = localMonthKey();
+  const spending = monthSpending(app.receipts, app.currency);
+  const monthLabel = formatMonthLabel(currentMonth);
   const list = continueList(app.state);
   const summary = list ? listSummary(list) : null;
   const recent = recentReceipts(app.state, 3);
   const hasLists = app.lists.length > 0;
 
-  const budgetAmount = budget === null ? "No limit" : over ? app.money.format(status.amount) : app.money.format(status.amount);
-  const budgetCaption = budget === null ? "Set a budget to track today" : over ? `over of ${app.money.format(budget)}` : `left of ${app.money.format(budget)}`;
-
   return (
     <div id="home-page" className="page home-page">
       <main id="screen-scroll" className="page-scroll">
         <p className="eyebrow">{formatToday()}</p>
-        <h1 className="page-heading">Today</h1>
+        <h1 className="page-heading">Overview</h1>
 
-        <button id="home-budget-card" className="budget-card mt-4 block w-full text-left" type="button" onClick={onOpenBudget} aria-label="Edit today's budget">
+        <section id="home-monthly-summary" className="home-spending-card mt-4" aria-label={`${monthLabel} spending summary`}>
           <span className="flex items-center justify-between gap-3">
-            <span className="eyebrow budget-eyebrow">Today’s budget</span>
-            <span className="budget-edit">Edit ›</span>
+            <span className="eyebrow budget-eyebrow">Spent this month</span>
+            <span className="budget-edit">{monthLabel}</span>
           </span>
-          <span id="home-budget-amount" className={`budget-amount num block ${over ? "is-over" : ""}`}>{budgetAmount}</span>
-          <span className="budget-caption block">{budgetCaption}</span>
-          <span className="budget-track block" role="progressbar" aria-label="Budget spent today" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-            <span className="budget-fill block" style={{ width: `${percent}%` }} />
-          </span>
-          <span className="budget-foot flex items-center justify-between gap-3">
-            <span>Spent {app.money.format(spent.amount)}</span>
-            <span>{budget === null ? "No limit" : `${percent}% used`}</span>
-          </span>
-        </button>
-        {spent.otherCurrencyReceipts > 0 && (
+          <span id="home-month-spending" className="budget-amount num block">{app.money.format(spending.total)}</span>
+          <span className="monthly-spend-caption block">{spending.tripCount > 0 ? `${tripCountLabel(spending.tripCount)} completed` : "No completed trips this month yet."}</span>
+        </section>
+        {spending.otherCurrencyReceipts > 0 && (
           <p className="mt-2 px-1 text-[0.6875rem] text-muted" role="note">
-            {spent.otherCurrencyReceipts} {spent.otherCurrencyReceipts === 1 ? "receipt is" : "receipts are"} in another currency and not counted.
+            {spending.otherCurrencyReceipts} {spending.otherCurrencyReceipts === 1 ? "receipt is" : "receipts are"} in another currency and not counted.
           </p>
         )}
 
