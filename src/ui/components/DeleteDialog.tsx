@@ -34,7 +34,7 @@ export function DeleteDialog({ open, message, title = "Delete selected items?", 
     <dialog
       ref={dialogRef}
       id={`${idPrefix}confirm-delete-dialog`}
-      className="m-auto w-[min(calc(100%-32px),400px)] rounded-2xl border-0 bg-[var(--color-surface)] p-0 text-ink"
+      className="m-auto w-[min(calc(100%-32px),340px)] overflow-hidden rounded-2xl border-0 bg-[var(--color-surface)] p-0 text-ink"
       aria-labelledby={`${idPrefix}delete-dialog-title`}
       aria-describedby={`${idPrefix}delete-confirm-message`}
       onCancel={(event) => {
@@ -43,12 +43,12 @@ export function DeleteDialog({ open, message, title = "Delete selected items?", 
         onCancel();
       }}
     >
-      <div className="p-6">
-        <h2 id={`${idPrefix}delete-dialog-title`} className="m-0 text-sheet font-semibold">{title}</h2>
-        <p id={`${idPrefix}delete-confirm-message`} className="mb-6 mt-2 text-body text-muted">{message}</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button id={`${idPrefix}cancel-delete`} className="tap rounded-xl bg-[var(--color-dialog-button)] px-4 text-body font-semibold text-ink" type="button" onClick={onCancel}>Cancel</button>
-          <button id={`${idPrefix}confirm-delete`} className="tap rounded-xl bg-[var(--color-danger-fill)] px-4 text-body font-semibold text-on-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
+      <div className="pt-6 text-center">
+        <h2 id={`${idPrefix}delete-dialog-title`} className="m-0 px-5 text-sheet font-semibold tracking-[-0.01em]">{title}</h2>
+        <p id={`${idPrefix}delete-confirm-message`} className="mb-5 mt-1.5 px-5 text-[0.875rem] leading-[1.35] text-muted">{message}</p>
+        <div className="grid grid-cols-2 border-t border-[var(--color-line)]">
+          <button id={`${idPrefix}cancel-delete`} className="tap rounded-none border-r border-[var(--color-line)] bg-transparent px-3 text-body font-medium text-green" type="button" onClick={onCancel}>Cancel</button>
+          <button id={`${idPrefix}confirm-delete`} className="tap rounded-none bg-transparent px-3 text-body font-semibold text-[var(--color-danger)]" type="button" onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </dialog>

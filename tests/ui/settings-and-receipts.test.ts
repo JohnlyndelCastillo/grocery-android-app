@@ -221,7 +221,7 @@ describe("Delete dialogs", () => {
     expect(buttons.map((b) => b.id)).toEqual(["receipt-cancel-delete", "receipt-confirm-delete"]); // Cancel is first, so it gets focus
     expect(buttons.map((b) => b.textContent)).toEqual(["Cancel", "Delete receipt"]);
     for (const b of buttons) expect(b.className).toMatch(tapClass);
-    expect(buttons[1].className).toContain("--color-danger-fill"); // the destructive action is explicit
+    expect(buttons[1].className).toContain("--color-danger"); // the destructive action is explicit
     expect(dialog.querySelector("[autofocus]")).toBeNull(); // never focuses Delete for you
   });
 });

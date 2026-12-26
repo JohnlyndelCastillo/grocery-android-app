@@ -1,4 +1,4 @@
-import { History, House, List, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { History, House, ListChecks, Settings, type LucideIcon } from "lucide-react";
 import type { AppTab } from "../routes";
 
 interface BottomNavProps {
@@ -15,7 +15,7 @@ const items: { tab: AppTab; label: string; icon: LucideIcon }[] = [
   {
     tab: "lists",
     label: "Lists",
-    icon: List,
+    icon: ListChecks,
   },
   {
     tab: "history",
@@ -25,7 +25,7 @@ const items: { tab: AppTab; label: string; icon: LucideIcon }[] = [
   {
     tab: "settings",
     label: "Settings",
-    icon: SlidersHorizontal,
+    icon: Settings,
   },
 ];
 
@@ -40,13 +40,14 @@ export function BottomNav({ active, onNavigate }: BottomNavProps) {
             id={`nav-${tab}`}
             className={`nav-item${selected ? " active" : ""}`}
             type="button"
+            aria-label={label}
+            title={label}
             aria-current={selected ? "page" : undefined}
             onClick={() => onNavigate(tab)}
           >
             <span className="nav-icon" aria-hidden="true">
-              <Icon size={21} strokeWidth={1.8} />
+              <Icon size={22} strokeWidth={selected ? 2.25 : 1.75} />
             </span>
-            {label}
           </button>
         );
       })}

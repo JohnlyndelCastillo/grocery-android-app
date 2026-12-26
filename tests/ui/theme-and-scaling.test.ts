@@ -101,8 +101,8 @@ describe("theme and responsive scaling foundations", () => {
     expect(stylesheet).not.toContain("--color-sheet-label");
   });
 
-  it("draws every checkbox 22px with a 7px radius, including Mark all, Select all and the in-between state", () => {
-    expect(stylesheet).toMatch(/li input\[type="checkbox"\], #check-all, #select-all \{[^}]*width: 22px;[^}]*height: 22px;[^}]*border-radius: 7px/);
+  it("draws every checkbox 22px circular, including Mark all, Select all and the in-between state", () => {
+    expect(stylesheet).toMatch(/li input\[type="checkbox"\], #check-all, #select-all \{[^}]*width: 22px;[^}]*height: 22px;[^}]*border-radius: 999px/);
     expect(stylesheet).toContain("#check-all:indeterminate");
     expect(stylesheet).toContain("#select-all:indeterminate");
   });

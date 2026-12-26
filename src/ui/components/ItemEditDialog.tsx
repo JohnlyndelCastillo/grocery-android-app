@@ -60,7 +60,7 @@ export function ItemEditDialog({ item, currency, onClose, onSave, onDelete }: It
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-sheet-handle)]" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3">
-          <h2 id="edit-item-title" className="m-0 text-sheet font-medium">Edit item</h2>
+          <h2 id="edit-item-title" className="m-0 text-sheet font-semibold">Edit item</h2>
           <button className="tap grid place-items-center rounded-xl bg-transparent text-ink" type="button" aria-label="Close edit item" onClick={onClose}>
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -89,9 +89,9 @@ export function ItemEditDialog({ item, currency, onClose, onSave, onDelete }: It
             <input className="mt-1.5 block w-full" type="number" inputMode="decimal" min="0" step="0.01" required value={price} onChange={(event) => setPrice(event.currentTarget.value)} />
           </label>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-          <button className="tap rounded-xl bg-transparent px-3 text-label font-medium text-[var(--color-danger)]" type="button" onClick={onDelete}>Delete item</button>
-          <button className="tap rounded-xl bg-green-fill px-5 text-label font-medium text-on-action" type="submit">Save changes</button>
+        <div className="mt-5">
+          <button className="tap block w-full rounded-xl bg-green-fill px-5 text-body font-semibold text-on-action" type="submit">Save changes</button>
+          <button className="tap mt-1 block w-full rounded-xl bg-transparent px-4 text-body font-semibold text-[var(--color-danger)]" type="button" onClick={onDelete}>Delete item</button>
         </div>
       </form>
     </dialog>
