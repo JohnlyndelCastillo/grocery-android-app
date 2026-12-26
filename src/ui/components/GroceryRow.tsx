@@ -71,7 +71,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
       className={`group swipe-row swipe-enter touch-pan-y relative overflow-visible border-b border-[var(--color-line)] last:border-b-0 ${compact ? "compact-row" : ""} ${item.checked ? "done" : ""}`}
     >
       <button
-        className="swipe-delete absolute inset-y-0 right-[-12px] w-[84px] rounded-none bg-[var(--color-surface)] text-label font-semibold text-transparent group-data-[swiped=true]:bg-[var(--color-danger-fill)] group-data-[swiped=true]:text-on-danger"
+        className="swipe-delete absolute inset-y-0 right-0 w-[84px] rounded-none bg-[var(--color-surface)] text-label font-semibold text-transparent group-data-[swiped=true]:bg-[var(--color-danger-fill)] group-data-[swiped=true]:text-on-danger"
         type="button"
         aria-label={`Delete ${item.name}`}
         aria-hidden={!swiped}
@@ -79,7 +79,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
         onClick={() => onSwipeDelete(item.id, item.name)}
       >Delete</button>
       <div className="swipe-content relative z-[1] bg-[var(--color-surface)] px-4 pb-4 pt-1 transition-transform duration-200 group-data-[swiped=true]:-translate-x-[76px]">
-        <div className="item-title-row -ml-2 flex min-w-0 items-start">
+        <div className="item-title-row -ml-2 flex min-w-0 items-center">
           <label className="tap grid shrink-0 place-items-center" hidden={!selecting}>
             <input
               className="select-item"
@@ -99,14 +99,21 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
             />
           </label>
           {/* Checked items only strike the name through. Nothing else is faded. */}
-          <span className={`name min-w-0 flex-1 py-3 text-item font-medium ${item.checked ? "line-through" : ""}`}>{item.name}</span>
-          <div className="item-subtotal shrink-0 pl-3 pt-0.5 text-right">
-            <span className={compact ? "sr-only" : "block text-label text-muted"}>Line total</span>
+          <div className="min-w-0 flex-1 py-2">
+            <span className={`name block text-item font-medium ${item.checked ? "line-through" : ""}`}>{item.name}</span>
+            {compact && (
+              <span className="compact-meta num block text-label text-muted">
+                {item.qty} × {money.format(item.price)}
+              </span>
+            )}
+          </div>
+          <div className="item-subtotal shrink-0 pl-3 text-right">
+            <span className="sr-only">Line total</span>
             <span className="num block text-body font-semibold text-green">{money.format(lineTotal(item))}</span>
           </div>
           {!selecting && (
             <button
-              className="item-edit tap grid shrink-0 place-items-center rounded-xl bg-transparent text-muted"
+              className="item-edit tap -mr-2 grid shrink-0 place-items-center rounded-xl bg-transparent text-muted"
               type="button"
               aria-label={`Edit ${item.name}`}
               onClick={() => onEdit(item.id)}
@@ -116,10 +123,10 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
           )}
         </div>
         
-        {!compact && <div className="item-details-row mt-1 flex flex-wrap items-end gap-2">
+        {!compact && <div className="item-details-row mt-0.5 flex flex-wrap items-center gap-2">
           {/* Quantity */}
           <div className="min-w-0">
-            <span className={label} aria-hidden="true">Quantity</span>
+            <span className={`${label} sr-only`} aria-hidden="true">Quantity</span>
 
             <div className="quantity-control flex h-[48px] w-[144px] overflow-hidden rounded-xl bg-[var(--color-quantity-surface)]">
               <button
@@ -155,7 +162,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
 
           {/* Unit price */}
           <div className="unit-price-control min-w-[92px] flex-1">
-            <span className={label} aria-hidden="true">
+            <span className={`${label} sr-only`} aria-hidden="true">
               Price · {pricePlaceholder}
             </span>
 
@@ -178,7 +185,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
 
           {/* Delete */}
           <button
-            className="del tap grid size-[48px] shrink-0 place-items-center rounded-xl bg-transparent p-0 text-muted"
+            className="del tap -mr-2 grid size-[48px] shrink-0 place-items-center rounded-xl bg-transparent p-0 text-muted"
             type="button"
             aria-label={`Delete ${item.name}`}
             onClick={() => onQuickDelete(item.id, item.name)}

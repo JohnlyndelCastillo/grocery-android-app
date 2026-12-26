@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GroceryStorage } from "../storage/storage";
+import { applyTheme, loadTheme, saveTheme, type ThemeId } from "../storage/theme";
 import type { ShoppingList, Store } from "../domain/types";
 import { BudgetSheet } from "./components/BudgetSheet";
 import { BottomNav } from "./components/BottomNav";
@@ -41,7 +42,14 @@ export function App({ storage }: AppProps) {
   const [deleteList, setDeleteList] = useState<ShoppingList | null>(null);
   const [deleteReceiptId, setDeleteReceiptId] = useState<string | null>(null);
   const [settingsView, setSettingsView] = useState<SettingsPageView>("settings");
+  const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+
+  function changeTheme(next: ThemeId) {
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  }
 
   const selectedList = routeListId ? app.findList(routeListId) : null;
   const editingItem = selectedList?.items.find((item) => item.id === editingItemId);
@@ -225,8 +233,10 @@ export function App({ storage }: AppProps) {
     ) : (
       <SettingsPage
         currency={app.currency}
+        theme={theme}
         view={settingsView}
         onCurrencyChange={app.changeCurrency}
+        onThemeChange={changeTheme}
         onViewChange={setSettingsView}
       />
     );

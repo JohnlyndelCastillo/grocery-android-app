@@ -86,7 +86,8 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
           <SearchField id="search-list-items" label="Search items" placeholder="Search items" value={itemQuery} onChange={changeItemQuery} />
         </div>
 
-        <div className="segments" role="tablist" aria-label="Items by shopping status">
+        <div className="segments" data-active={app.activeTab} role="tablist" aria-label="Items by shopping status">
+          <span className="segment-thumb" aria-hidden="true" />
           <button id="needed-tab" className="segment" type="button" role="tab" aria-controls="list" aria-selected={app.activeTab === "needed"} tabIndex={app.activeTab === "needed" ? 0 : -1} onClick={() => app.changeTab("needed")}>
             Still needed <span className="num">{searchActive ? neededMatches : neededCount}</span>
           </button>

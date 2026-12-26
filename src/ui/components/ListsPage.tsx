@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ellipsis, Store } from "lucide-react";
+import { Ellipsis, Plus, Store } from "lucide-react";
 import { groupListsByStore } from "../../domain/lists";
 import { filterLists, type ListFilter } from "../../domain/search";
 import { listSummary } from "../../domain/selectors";
@@ -30,8 +30,8 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
       <main id="screen-scroll" className="page-scroll flex flex-col">
         <div className="lists-heading-row flex items-center justify-between gap-3">
           <h1 className="page-heading">Lists</h1>
-          <button id="open-store-manager" className="icon-button" type="button" aria-label="Manage stores" onClick={onManageStores}>
-            <Store className="size-[1.125rem]" strokeWidth={1.8} aria-hidden="true" />
+          <button id="open-store-manager" className="icon-button store-manager-button" type="button" aria-label="Manage stores" onClick={onManageStores}>
+            <Store className="size-[19px]" strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -103,7 +103,10 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
           </>
         )}
 
-        <button id="new-list" className="new-list mt-auto" type="button" onClick={onNewList}>+ New list</button>
+        <button id="new-list" className="new-list mt-auto" type="button" onClick={onNewList}>
+          <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
+          New list
+        </button>
       </main>
     </div>
   );

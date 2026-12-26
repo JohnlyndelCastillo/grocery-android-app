@@ -40,21 +40,26 @@ export function ListActionsDialog({ open, list, onClose, onRename, onDuplicate, 
         event.preventDefault();
         onClose();
       }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <div className="px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-2">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-sheet-handle)]" aria-hidden="true" />
-        <h2 id="list-actions-title" className="m-0 px-1 pb-3 text-sheet font-medium">{list?.name ?? "List options"}</h2>
-        <div className="list-actions-group">
-          <button id="list-action-rename" className={row} type="button" onClick={onRename}>Rename list</button>
-          <button id="list-action-duplicate" className={row} type="button" onClick={onDuplicate}>Duplicate list</button>
-          {archived ? (
-            <button id="list-action-restore" className={row} type="button" onClick={onRestore}>Restore list</button>
-          ) : (
-            <button id="list-action-archive" className={row} type="button" onClick={onArchive}>Archive list</button>
-          )}
+      <div className="list-actions-sheet">
+        <div className="list-actions-card">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-sheet-handle)]" aria-hidden="true" />
+          <h2 id="list-actions-title" className="m-0 px-1 pb-3 text-sheet font-semibold">{list?.name ?? "List options"}</h2>
+          <div className="list-actions-group">
+            <button id="list-action-rename" className={row} type="button" onClick={onRename}>Rename list</button>
+            <button id="list-action-duplicate" className={row} type="button" onClick={onDuplicate}>Duplicate list</button>
+            {archived ? (
+              <button id="list-action-restore" className={row} type="button" onClick={onRestore}>Restore list</button>
+            ) : (
+              <button id="list-action-archive" className={row} type="button" onClick={onArchive}>Archive list</button>
+            )}
+          </div>
+          <button id="list-action-delete" className={`${row} list-action-delete`} type="button" onClick={onDelete}>Delete list</button>
         </div>
-        <button id="list-action-delete" className={`${row} list-action-delete`} type="button" onClick={onDelete}>Delete list</button>
-        <button id="list-actions-close" className="tap mt-2 block w-full rounded-xl bg-transparent px-4 text-label font-medium text-muted" type="button" onClick={onClose}>Cancel</button>
+        <button id="list-actions-close" className="list-action-cancel tap" type="button" onClick={onClose}>Cancel</button>
       </div>
     </dialog>
   );
