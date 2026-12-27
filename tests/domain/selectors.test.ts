@@ -5,6 +5,7 @@ import {
   latestPriceSightings,
   listSummary,
   monthSpending,
+  monthlySpendingSeries,
   previousPriceSighting,
   priceChanges,
   receiptsByMonth,
@@ -203,6 +204,13 @@ describe("spendingInsights", () => {
       { name: "Market", total: 400, tripCount: 2 },
       { name: "Bakery", total: 200, tripCount: 1 },
     ]);
+  });
+
+  it("builds a six-month series oldest-first with explicit zero months", () => {
+    const series = monthlySpendingSeries(receipts, "PHP", now);
+    expect(series.map((entry) => entry.month)).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+    expect(series.map((entry) => entry.total)).toEqual([0, 0, 0, 0, 500, 600]);
+    expect(series.at(-1)?.averageTripCost).toBe(200);
   });
 
   it("reports no percent change when last month had no same-currency spending", () => {

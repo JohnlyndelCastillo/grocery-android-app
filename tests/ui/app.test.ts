@@ -974,9 +974,12 @@ describe("History", () => {
     const changes = q("#price-changes").textContent ?? "";
     expect(changes).toContain("Rice");
     expect(changes).toContain("10%");
-    // Visualizations: month comparison bars, a by-store bar, and a price sparkline.
-    expect(qa(".comparison-chart .chart-row")).toHaveLength(2);
-    expect(qa(".comparison-chart .chart-bar-current")[0].getAttribute("style")).toContain("width: 100%");
+    // Visualizations: six-month column chart, a by-store bar, and a price sparkline.
+    const chart = q("svg.spending-chart");
+    expect(chart).not.toBeNull();
+    expect(qa("svg.spending-chart rect")).toHaveLength(6);
+    expect(chart.textContent).toContain("800"); // this month: 600 + 200
+    expect(chart.textContent).toContain("500"); // last month
     expect(qa("#spending-by-store .chart-bar")).not.toHaveLength(0);
     expect(q("#price-changes svg.price-sparkline")).not.toBeNull();
   });

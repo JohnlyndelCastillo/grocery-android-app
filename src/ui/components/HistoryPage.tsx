@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { localMonthKey } from "../../domain/dates";
 import { filterReceipts, receiptsByStore, type ReceiptView } from "../../domain/search";
-import { monthSpending, receiptsByMonth, type PriceSighting } from "../../domain/selectors";
+import { monthSpending, monthlySpendingSeries, receiptsByMonth, type MonthInsight, type PriceSighting } from "../../domain/selectors";
+import type { Money } from "../format";
 import type { GroceryList } from "../hooks/useGroceryList";
 import { formatMonthLabel, formatShortDate, itemCountLabel, makeMoney, tripCountLabel } from "../format";
 import { SearchFilters } from "./SearchFilters";
@@ -31,6 +32,46 @@ function PriceSparkline({ history }: { history: PriceSighting[] }) {
       <polyline points={points} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={firstX} cy={firstY} r="2.5" fill={stroke} />
       <circle cx={lastX} cy={lastY} r="2.5" fill={stroke} />
+    </svg>
+  );
+}
+
+/** Column chart of the last six months' spending (oldest first, current month last and highlighted). */
+function SpendingChart({ series, money }: { series: MonthInsight[]; money: Money }) {
+  const width = 340;
+  const baseline = 118;
+  const maxBarHeight = 88;
+  const slot = width / series.length;
+  const barWidth = 34;
+  const maxTotal = Math.max(...series.map((entry) => entry.total), 1);
+  return (
+    <svg className="spending-chart" viewBox={`0 0 ${width} 150`} role="img" aria-label="Spending by month for the last six months">
+      {series.map((entry, index) => {
+        const height = entry.total > 0 ? Math.max(3, (entry.total / maxTotal) * maxBarHeight) : 0;
+        const x = index * slot + (slot - barWidth) / 2;
+        const y = baseline - height;
+        const isCurrent = index === series.length - 1;
+        const isPrevious = index === series.length - 2;
+        return (
+          <g key={entry.month}>
+            <rect
+              className={`chart-col${isCurrent ? " chart-col-current" : isPrevious ? " chart-col-previous" : ""}`}
+              x={x}
+              y={y}
+              width={barWidth}
+              height={height}
+              rx={4}
+            />
+            <text className={`chart-value${isCurrent ? " chart-value-current" : ""}`} x={x + barWidth / 2} y={Math.max(11, y - 5)} textAnchor="middle">
+              {money.format(entry.total)}
+            </text>
+            <text className={`chart-month${isCurrent ? " chart-month-current" : ""}`} x={x + barWidth / 2} y={baseline + 16} textAnchor="middle">
+              {new Date(`${entry.month}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" })}
+            </text>
+          </g>
+        );
+      })}
+      <line className="chart-axis" x1="0" x2={width} y1={baseline} y2={baseline} />
     </svg>
   );
 }
@@ -91,20 +132,7 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
                 <p className="m-0 mt-1 text-body text-muted">No spending in the last two months yet.</p>
               ) : (
                 <>
-                  <div className="comparison-chart" aria-hidden="true">
-                    {([
-                      ["This month", app.spendingInsights.current.total, "chart-bar-current"],
-                      ["Last month", app.spendingInsights.previous.total, "chart-bar-previous"],
-                    ] as const).map(([label, total, barClass]) => (
-                      <div key={label} className="chart-row">
-                        <span>{label}</span>
-                        <span className="chart-track">
-                          <span className={`chart-bar ${barClass}`} style={{ width: `${Math.max(0, Math.round((total / Math.max(app.spendingInsights.current.total, app.spendingInsights.previous.total, 1)) * 100))}%` }} />
-                        </span>
-                        <span className="num">{money.format(total)}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <SpendingChart series={monthlySpendingSeries(app.receipts, app.currency)} money={money} />
                   <div className="insight-row">
                     <span>{app.spendingInsights.previous.total === 0 ? "No spending last month" : `${formatMonthLabel(app.spendingInsights.previous.month)}: ${money.format(app.spendingInsights.previous.total)}`}</span>
                     <span className="num font-medium text-ink">

@@ -851,14 +851,20 @@ li input[type="checkbox"]:checked::after, #check-all:checked::after, #select-all
 .history-summary { margin: 8px 0 12px; padding: 16px; }
 .insights-card { margin-bottom: 20px; padding: 16px; }
 .insight-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: .875rem; color: var(--color-muted); }
-.comparison-chart { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
-.chart-row { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 10px; font-size: .75rem; color: var(--color-muted); }
 .chart-track { display: block; height: 10px; overflow: hidden; border-radius: 999px; background: var(--color-track); }
 .chart-track-store { height: 6px; margin: -2px 0 6px; }
 .chart-bar { display: block; height: 100%; border-radius: inherit; }
 .chart-bar-current { background: var(--color-green); }
-.chart-bar-previous { background: var(--color-muted); opacity: .5; }
 .price-sparkline { flex: 0 0 auto; }
+.spending-chart { display: block; width: 100%; height: auto; margin: 6px 0 2px; }
+.chart-col { fill: var(--color-green); opacity: .35; }
+.chart-col-previous { fill: var(--color-muted); opacity: .55; }
+.chart-col-current { opacity: 1; }
+.chart-axis { stroke: var(--color-line); stroke-width: 1; }
+.chart-value { fill: var(--color-muted); font-size: 10px; font-weight: 600; }
+.chart-value-current { fill: var(--color-green); }
+.chart-month { fill: var(--color-muted); font-size: 10px; }
+.chart-month-current { fill: var(--color-ink); font-weight: 600; }
 .history-number { margin-top: 5px; color: var(--color-green); font-size: 1.5625rem; font-weight: 600; letter-spacing: -.035em; }
 .history-foot { margin-top: 5px; color: var(--color-muted); font-size: var(--text-label); }
 .history-month { margin-bottom: 4px; }

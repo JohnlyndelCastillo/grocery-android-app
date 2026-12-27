@@ -129,6 +129,19 @@ export function spendingInsights(receipts: Receipt[], currency: CurrencyCode, no
   return { current, previous, changeAmount, changePercent, byStore, otherCurrencyReceipts };
 }
 
+/**
+ * Total spending per month for the last `months` months (oldest first, current month last),
+ * in one currency. Months with no spending come back as explicit zeros so charts keep their shape.
+ */
+export function monthlySpendingSeries(receipts: Receipt[], currency: CurrencyCode, now: Date = new Date(), months = 6): MonthInsight[] {
+  const series: MonthInsight[] = [];
+  for (let offset = months - 1; offset >= 0; offset -= 1) {
+    const month = localMonthKey(new Date(now.getFullYear(), now.getMonth() - offset, 1));
+    series.push(monthInsightFor(receipts, currency, month));
+  }
+  return series;
+}
+
 export interface PriceSighting {
   name: string;
   price: number;
