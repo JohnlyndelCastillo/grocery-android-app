@@ -962,7 +962,7 @@ describe("History", () => {
       makeReceipt({ id: "cur2", finishedAt: nowDate.toISOString(), total: 200, storeName: "Bakery", lines: [{ name: "Bread", qty: 1, price: 200 }] }),
       makeReceipt({ id: "prev", finishedAt: prevMonth, total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
     ];
-    const { q } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
+    const { q, qa } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
     const insights = q("#spending-insights").textContent ?? "";
     expect(insights).toContain("+60%");
     expect(insights).toContain("Average trip");
@@ -974,6 +974,11 @@ describe("History", () => {
     const changes = q("#price-changes").textContent ?? "";
     expect(changes).toContain("Rice");
     expect(changes).toContain("10%");
+    // Visualizations: month comparison bars, a by-store bar, and a price sparkline.
+    expect(qa(".comparison-chart .chart-row")).toHaveLength(2);
+    expect(qa(".comparison-chart .chart-bar-current")[0].getAttribute("style")).toContain("width: 100%");
+    expect(qa("#spending-by-store .chart-bar")).not.toHaveLength(0);
+    expect(q("#price-changes svg.price-sparkline")).not.toBeNull();
   });
 
   it("shows the last paid price on receipt lines", () => {

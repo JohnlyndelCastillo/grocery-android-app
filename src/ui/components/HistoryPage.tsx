@@ -2,10 +2,38 @@ import { useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { localMonthKey } from "../../domain/dates";
 import { filterReceipts, receiptsByStore, type ReceiptView } from "../../domain/search";
-import { monthSpending, receiptsByMonth } from "../../domain/selectors";
+import { monthSpending, receiptsByMonth, type PriceSighting } from "../../domain/selectors";
 import type { GroceryList } from "../hooks/useGroceryList";
 import { formatMonthLabel, formatShortDate, itemCountLabel, makeMoney, tripCountLabel } from "../format";
 import { SearchFilters } from "./SearchFilters";
+
+/** Tiny trend line for one item's price sightings, oldest to newest. Decorative: the row text carries the numbers. */
+function PriceSparkline({ history }: { history: PriceSighting[] }) {
+  if (history.length < 2) return null;
+  const prices = history.map((sighting) => sighting.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const range = max - min || 1;
+  const width = 72;
+  const height = 28;
+  const points = prices
+    .map((price, index) => {
+      const x = (index / (prices.length - 1)) * width;
+      const y = 3 + (1 - (price - min) / range) * (height - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const stroke = prices[prices.length - 1] >= prices[0] ? "var(--color-danger)" : "var(--color-green)";
+  const [firstX, firstY] = points.split(" ")[0].split(",");
+  const [lastX, lastY] = points.split(" ").at(-1)!.split(",");
+  return (
+    <svg className="price-sparkline" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+      <polyline points={points} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={firstX} cy={firstY} r="2.5" fill={stroke} />
+      <circle cx={lastX} cy={lastY} r="2.5" fill={stroke} />
+    </svg>
+  );
+}
 
 interface HistoryPageProps {
   app: GroceryList;
@@ -63,6 +91,20 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
                 <p className="m-0 mt-1 text-body text-muted">No spending in the last two months yet.</p>
               ) : (
                 <>
+                  <div className="comparison-chart" aria-hidden="true">
+                    {([
+                      ["This month", app.spendingInsights.current.total, "chart-bar-current"],
+                      ["Last month", app.spendingInsights.previous.total, "chart-bar-previous"],
+                    ] as const).map(([label, total, barClass]) => (
+                      <div key={label} className="chart-row">
+                        <span>{label}</span>
+                        <span className="chart-track">
+                          <span className={`chart-bar ${barClass}`} style={{ width: `${Math.max(0, Math.round((total / Math.max(app.spendingInsights.current.total, app.spendingInsights.previous.total, 1)) * 100))}%` }} />
+                        </span>
+                        <span className="num">{money.format(total)}</span>
+                      </div>
+                    ))}
+                  </div>
                   <div className="insight-row">
                     <span>{app.spendingInsights.previous.total === 0 ? "No spending last month" : `${formatMonthLabel(app.spendingInsights.previous.month)}: ${money.format(app.spendingInsights.previous.total)}`}</span>
                     <span className="num font-medium text-ink">
@@ -79,9 +121,14 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
                     <div id="spending-by-store" className="mt-3">
                       <p className="m-0 mb-1 text-label font-semibold text-muted">By store this month</p>
                       {app.spendingInsights.byStore.map((store) => (
-                        <div key={store.name} className="insight-row">
-                          <span className="min-w-0 truncate">{store.name} · {tripCountLabel(store.tripCount)}</span>
-                          <span className="num font-medium text-ink">{money.format(store.total)}</span>
+                        <div key={store.name} className="insight-store">
+                          <div className="insight-row">
+                            <span className="min-w-0 truncate">{store.name} · {tripCountLabel(store.tripCount)}</span>
+                            <span className="num font-medium text-ink">{money.format(store.total)}</span>
+                          </div>
+                          <div className="chart-track chart-track-store" aria-hidden="true">
+                            <span className="chart-bar chart-bar-current" style={{ width: `${Math.round((store.total / Math.max(app.spendingInsights.byStore[0]?.total ?? 1, 1)) * 100)}%` }} />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -91,7 +138,8 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
                       <p className="m-0 mb-1 text-label font-semibold text-muted">Price changes</p>
                       {app.priceChanges.slice(0, 5).map((change) => (
                         <div key={change.name} className="insight-row">
-                          <span className="min-w-0 truncate">{change.name}: {money.format(change.previousPrice)} → {money.format(change.currentPrice)}{change.changePercent !== null ? ` (${change.changeAmount >= 0 ? "+" : "−"}${Math.abs(change.changePercent)}%)` : ""}</span>
+                          <span className="min-w-0 flex-1 truncate">{change.name}: {money.format(change.previousPrice)} → {money.format(change.currentPrice)}{change.changePercent !== null ? ` (${change.changeAmount >= 0 ? "+" : "−"}${Math.abs(change.changePercent)}%)` : ""}</span>
+                          <PriceSparkline history={change.history} />
                           <span className="num shrink-0 text-label text-muted">{formatShortDate(change.finishedAt)}</span>
                         </div>
                       ))}

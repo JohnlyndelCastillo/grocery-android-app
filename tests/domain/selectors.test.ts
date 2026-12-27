@@ -246,5 +246,6 @@ describe("price history", () => {
     expect(changes).toEqual([
       expect.objectContaining({ name: "Rice", currentPrice: 55, previousPrice: 50, changeAmount: 5, changePercent: 10 }),
     ]);
+    expect(changes[0].history.map((s) => s.price)).toEqual([50, 55]); // oldest first, for charting
   });
 });

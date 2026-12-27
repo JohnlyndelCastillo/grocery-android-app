@@ -74,7 +74,7 @@ export function ReceiptEditDialog({ receipt, onClose, onSaveMetadata, onAddLine 
     <dialog
       ref={dialogRef}
       id="edit-receipt-dialog"
-      className="sheet-dialog max-h-[90dvh] overflow-y-auto"
+      className="sheet-dialog flex max-h-[90dvh] flex-col overflow-hidden"
       aria-labelledby="edit-receipt-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -84,7 +84,8 @@ export function ReceiptEditDialog({ receipt, onClose, onSaveMetadata, onAddLine 
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-2">
+      {/* Fixed header: only the body below scrolls, so the title and close button stay put on long receipts. */}
+      <div className="shrink-0 px-4 pt-2">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-sheet-handle)]" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3">
           <h2 id="edit-receipt-title" className="m-0 text-sheet font-semibold">Edit receipt</h2>
@@ -92,7 +93,9 @@ export function ReceiptEditDialog({ receipt, onClose, onSaveMetadata, onAddLine 
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
+      </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))]">
         <form onSubmit={handleSaveMetadata}>
           <label className="mb-1.5 mt-3 block text-label font-medium text-muted" htmlFor="edit-receipt-store">Store name</label>
           <input

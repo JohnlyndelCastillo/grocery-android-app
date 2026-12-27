@@ -197,6 +197,8 @@ export interface PriceChange {
   changePercent: number | null;
   finishedAt: string;
   storeName: string | null;
+  /** Every sighting, oldest first — for drawing the trend. */
+  history: PriceSighting[];
 }
 
 /** Items whose latest price differs from the time before it, most recently changed first. */
@@ -215,6 +217,7 @@ export function priceChanges(receipts: Receipt[], currency: CurrencyCode): Price
       changePercent: previous.price > 0 ? Math.round((changeAmount / previous.price) * 1000) / 10 : null,
       finishedAt: latest.finishedAt,
       storeName: latest.storeName,
+      history: [...group].reverse().map(({ receiptId: _receiptId, ...sighting }) => sighting),
     });
   }
   return changes.sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
