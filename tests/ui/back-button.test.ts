@@ -169,6 +169,19 @@ describe("Back button in the app", () => {
     expect(plugin.minimizeApp).not.toHaveBeenCalled();
   });
 
+  it("closes the finish-trip confirmation first, without finishing the trip", async () => {
+    const { q, click } = await setup();
+    click(".active-list button");
+    click<HTMLInputElement>("li input[type=checkbox]:not(.select-item)");
+    click("#cart-tab");
+    click("#finish-trip");
+    expect(q<HTMLDialogElement>("#finish-trip-dialog").open).toBe(true);
+    pressBack();
+    expect(q<HTMLDialogElement>("#finish-trip-dialog").open).toBe(false);
+    expect(q("#list-detail-page")).not.toBeNull(); // still on the list, trip not finished
+    expect(q("#cart-tab").textContent).toContain("In cart 1");
+  });
+
   it("closes the item delete confirmation, keeping the item", async () => {
     const { q, click } = await setup();
     click(".active-list button"); // open the list

@@ -1,10 +1,11 @@
-import { round2 } from "./totals";
+import type { CurrencyCode } from "./types";
+import { round2, roundForCurrency } from "./totals";
 
 export type BudgetStatus = { state: "none" | "over" | "exact" | "left"; amount: number };
 
-export function budgetStatus(inCart: number, budget: number | null): BudgetStatus {
+export function budgetStatus(inCart: number, budget: number | null, currency?: CurrencyCode): BudgetStatus {
   if (budget === null) return { state: "none", amount: 0 };
-  const diff = round2(inCart - budget);
+  const diff = currency ? roundForCurrency(inCart - budget, currency) : round2(inCart - budget);
   if (diff > 0) return { state: "over", amount: diff };
   if (diff === 0) return { state: "exact", amount: 0 };
   return { state: "left", amount: -diff };

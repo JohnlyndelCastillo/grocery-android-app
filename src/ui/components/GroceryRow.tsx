@@ -109,7 +109,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
           </div>
           <div className="item-subtotal shrink-0 pl-3 text-right">
             <span className="sr-only">Line total</span>
-            <span className="num block text-body font-semibold text-green">{money.format(lineTotal(item))}</span>
+            <span className="num block text-body font-semibold text-green">{money.format(lineTotal(item, money.currency))}</span>
           </div>
           {!selecting && (
             <button
@@ -140,9 +140,9 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
                 ref={quantityRef}
                 className="qty tap num w-[48px] shrink-0 text-center"
                 type="number"
-                inputMode="numeric"
+                inputMode="decimal"
                 min="0"
-                step="1"
+                step="any"
                 defaultValue={item.qty}
                 title="Quantity"
                 aria-label={`Quantity of ${item.name}`}
@@ -172,7 +172,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
               type="number"
               inputMode="decimal"
               min="0"
-              step="0.01"
+              step={money.fractionDigits === 0 ? "1" : "0.01"}
               defaultValue={item.price || ""}
               placeholder={pricePlaceholder}
               title={`Price per unit in ${pricePlaceholder}`}

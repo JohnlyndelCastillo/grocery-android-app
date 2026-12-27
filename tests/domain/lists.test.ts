@@ -14,6 +14,7 @@ import {
   groupListsByStore,
   liveLists,
   markListShopped,
+  moveListToStore,
   mostRecentList,
   recolorStore,
   renameList,
@@ -22,6 +23,7 @@ import {
   setActiveList,
   setListTripBudget,
   storeName,
+  updateList,
   updateListItems,
 } from "../../src/domain/lists";
 import { makeItem, makeList, makeState, makeStore } from "../helpers/appState";
@@ -76,6 +78,35 @@ describe("list helpers", () => {
     expect(renameList(state, "list-1", "  New  ").lists[0].name).toBe("New");
     expect(renameList(state, "list-1", "   ")).toBe(state);
     expect(renameList(state, "missing", "New")).toBe(state);
+  });
+
+  it("edits name and store together, bumping the timestamp", () => {
+    const market = makeStore({ id: "market", name: "Market" });
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const state = makeState({ lists: [makeList("Old", [], { storeId: "market" })], stores: [market, bakery], activeListId: "list-1" });
+    const next = updateList(state, "list-1", { name: "  New name  ", storeId: "bakery" }, now);
+    expect(next.lists[0]).toMatchObject({ name: "New name", storeId: "bakery", updatedAt: now.toISOString() });
+    expect(state.lists[0].name).toBe("Old"); // original untouched
+  });
+
+  it("moves only the store, and unassigns with null", () => {
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const state = makeState({ lists: [makeList("Weekly", [], { storeId: null })], stores: [bakery] });
+    expect(moveListToStore(state, "list-1", "bakery", now).lists[0]).toMatchObject({ name: "Weekly", storeId: "bakery", updatedAt: now.toISOString() });
+    expect(moveListToStore(state, "list-1", null, now).lists[0].storeId).toBeNull();
+  });
+
+  it("rejects blank names, missing lists and empty changes without touching state", () => {
+    const state = makeState({ lists: [makeList("Old")] });
+    expect(updateList(state, "list-1", { name: "   " })).toBe(state);
+    expect(updateList(state, "list-1", {})).toBe(state);
+    expect(updateList(state, "missing", { name: "New", storeId: null })).toBe(state);
+    expect(moveListToStore(state, "missing", null)).toBe(state);
+  });
+
+  it("clears an unknown store id instead of leaving a dangling reference", () => {
+    const state = makeState({ lists: [makeList("Old", [], { storeId: "gone" })] });
+    expect(updateList(state, "list-1", { storeId: "also-gone" }, now).lists[0].storeId).toBeNull();
   });
 
   it("updates a list's items and timestamp without touching other lists", () => {

@@ -66,11 +66,41 @@ export function addList(state: AppStateV2, list: ShoppingList): AppStateV2 {
   return { ...state, lists: [...state.lists, list], activeListId: list.id };
 }
 
-export function renameList(state: AppStateV2, listId: string, name: string): AppStateV2 {
-  const trimmed = name.trim();
+export interface UpdateListChanges {
+  name?: string;
+  storeId?: string | null;
+}
+
+/**
+ * Edits a list's name and/or store after creation. A blank name rejects the whole
+ * edit (unchanged state), mirroring `renameList`. An unknown store id is cleared
+ * to "No store" rather than leaving a dangling reference; `null` unassigns.
+ */
+export function updateList(state: AppStateV2, listId: string, changes: UpdateListChanges, now: Date = new Date()): AppStateV2 {
   const list = findList(state.lists, listId);
-  if (!list || !trimmed) return state;
-  return replaceList(state, { ...list, name: trimmed, updatedAt: new Date().toISOString() });
+  if (!list) return state;
+  if (changes.name === undefined && changes.storeId === undefined) return state;
+  let name = list.name;
+  if (changes.name !== undefined) {
+    name = changes.name.trim();
+    if (!name) return state;
+  }
+  const storeId =
+    changes.storeId === undefined
+      ? list.storeId
+      : changes.storeId !== null && state.stores.some((store) => store.id === changes.storeId)
+        ? changes.storeId
+        : null;
+  return replaceList(state, { ...list, name, storeId, updatedAt: now.toISOString() });
+}
+
+/** Moves a list to another store (or "No store" with `null`) without renaming it. */
+export function moveListToStore(state: AppStateV2, listId: string, storeId: string | null, now: Date = new Date()): AppStateV2 {
+  return updateList(state, listId, { storeId }, now);
+}
+
+export function renameList(state: AppStateV2, listId: string, name: string): AppStateV2 {
+  return updateList(state, listId, { name });
 }
 
 /**

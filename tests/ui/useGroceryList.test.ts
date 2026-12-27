@@ -258,6 +258,58 @@ describe("useGroceryList: finishing a trip", () => {
   });
 });
 
+describe("useGroceryList: batched actions use the latest state", () => {
+  it("keeps every addItem and mutation made in the same event", () => {
+    const { result, saved } = setup();
+    const api = result.current; // captured once, before any re-render
+    act(() => {
+      api.addItem("Milk");
+      api.addItem("Bread");
+      api.setQty("2", 5);
+      api.setPrice("2", 40);
+    });
+    expect(result.current.items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk", "Bread"]);
+    expect(result.current.items.find((i) => i.id === "2")).toMatchObject({ qty: 5, price: 40 });
+    expect(saved().lists[0].items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk", "Bread"]);
+  });
+
+  it("finishes a trip with items checked in the same event", () => {
+    const { result, saved } = setup([rice, eggs], 500);
+    const api = result.current;
+    act(() => {
+      api.setChecked("2", true);
+      api.finishTrip();
+    });
+    expect(saved().receipts).toHaveLength(1);
+    expect(saved().receipts[0]).toMatchObject({ total: 130, remainingBudgetAtTime: 370 });
+    expect(saved().receipts[0].lines.map((line) => line.name)).toEqual(["Rice", "Eggs"]);
+  });
+
+  it("duplicates a list including items added in the same event", () => {
+    const { result } = setup();
+    const api = result.current;
+    let copy: ReturnType<typeof api.duplicateList> = null;
+    act(() => {
+      api.addItem("Milk");
+      copy = api.duplicateList("list-1");
+    });
+    expect(copy!.items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk"]);
+    expect(result.current.lists).toHaveLength(2);
+  });
+
+  it("deleting with undo in one event restores exactly what was deleted", () => {
+    const { result } = setup();
+    const api = result.current;
+    act(() => {
+      api.addItem("Milk");
+      api.quickDelete("2", "Eggs");
+    });
+    expect(result.current.items.map((i) => i.name)).toEqual(["Rice", "Milk"]);
+    act(() => result.current.undoDelete());
+    expect(result.current.items.map((i) => i.name).sort()).toEqual(["Eggs", "Milk", "Rice"]);
+  });
+});
+
 describe("useGroceryList: lists", () => {
   it("creates a list, makes it active and opens its empty editing session", () => {
     const { result } = setup([], null);
@@ -298,6 +350,18 @@ describe("useGroceryList: lists", () => {
 
     act(() => result.current.deleteList(copy!.id));
     expect(result.current.lists.map((list) => list.id)).toEqual(["list-1"]);
+  });
+
+  it("edits a list's name and store, and moves it between stores", () => {
+    const market = makeStore({ id: "market", name: "Market" });
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const test = makeStorage(makeState({ lists: [makeList("Weekly", [rice])], stores: [market, bakery], activeListId: "list-1" }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    act(() => result.current.updateList("list-1", "  Bakery weekly  ", "bakery"));
+    expect(result.current.lists[0]).toMatchObject({ name: "Bakery weekly", storeId: "bakery" });
+    act(() => result.current.moveListToStore("list-1", null));
+    expect(result.current.lists[0].storeId).toBeNull();
+    expect(test.saved().lists[0].storeId).toBeNull();
   });
 
   it("switches the active list and resets tab and selection", () => {

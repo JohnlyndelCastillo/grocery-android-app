@@ -34,7 +34,7 @@ export function buildReceipt(
     finishedAt: now.toISOString(),
     currency,
     lines: bought.map(({ name, qty, price }) => ({ name, qty, price })),
-    total: cartTotal(items),
+    total: cartTotal(items, currency),
     budget,
     budgetScope: "trip",
     listId,

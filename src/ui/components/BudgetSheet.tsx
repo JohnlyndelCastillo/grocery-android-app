@@ -47,7 +47,7 @@ export function BudgetSheet({ open, budget, symbol, money, cartAmount, onSave, o
 
   const parsed = parseBudget(draft);
   const invalid = error || !parsed.ok;
-  const status = parsed.ok && parsed.value !== null ? budgetStatus(cartAmount, parsed.value) : null;
+  const status = parsed.ok && parsed.value !== null ? budgetStatus(cartAmount, parsed.value, money.currency) : null;
   const over = status?.state === "over";
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -91,7 +91,7 @@ export function BudgetSheet({ open, budget, symbol, money, cartAmount, onSave, o
             ref={inputRef}
             type="number"
             min="0"
-            step="0.01"
+            step={money.fractionDigits === 0 ? "1" : "0.01"}
             inputMode="decimal"
             placeholder="No limit"
             defaultValue={initial}

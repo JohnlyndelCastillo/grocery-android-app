@@ -1,6 +1,6 @@
 import { localDateKey, localMonthKey } from "./dates";
 import { activeListOf, liveLists, mostRecentList } from "./lists";
-import { cartTotal, checkedCount, plannedTotal } from "./totals";
+import { cartTotal, checkedCount, plannedTotal, roundForCurrency } from "./totals";
 import type { AppStateV2, CurrencyCode, Receipt, ShoppingList } from "./types";
 
 export interface TodaySpending {
@@ -15,7 +15,7 @@ export interface TodaySpending {
 export function spentToday(state: AppStateV2, currency: CurrencyCode, now: Date = new Date()): TodaySpending {
   const today = localDateKey(now);
   const active = activeListOf(state);
-  const cart = active ? cartTotal(active.items) : 0;
+  const cart = active ? cartTotal(active.items, currency) : 0;
   let receiptTotal = 0;
   let otherCurrencyReceipts = 0;
   for (const receipt of state.receipts) {
@@ -27,8 +27,8 @@ export function spentToday(state: AppStateV2, currency: CurrencyCode, now: Date 
     receiptTotal += receipt.total;
   }
   return {
-    amount: Math.round((receiptTotal + cart) * 100) / 100,
-    receiptTotal: Math.round(receiptTotal * 100) / 100,
+    amount: roundForCurrency(receiptTotal + cart, currency),
+    receiptTotal: roundForCurrency(receiptTotal, currency),
     cartTotal: cart,
     otherCurrencyReceipts,
   };
@@ -53,7 +53,7 @@ export function monthSpending(receipts: Receipt[], currency: CurrencyCode, now: 
     else sameCurrency.push(receipt);
   }
   return {
-    total: Math.round(sameCurrency.reduce((sum, receipt) => sum + receipt.total, 0) * 100) / 100,
+    total: roundForCurrency(sameCurrency.reduce((sum, receipt) => sum + receipt.total, 0), currency),
     tripCount: sameCurrency.length,
     otherCurrencyReceipts,
     stores: [...new Set(sameCurrency.map((receipt) => receipt.storeName).filter((name): name is string => Boolean(name)))],
@@ -82,14 +82,14 @@ export interface ListSummary {
   progress: number; // 0..1
 }
 
-export function listSummary(list: ShoppingList): ListSummary {
+export function listSummary(list: ShoppingList, currency?: CurrencyCode): ListSummary {
   const itemCount = list.items.length;
   const doneCount = checkedCount(list.items);
   return {
     itemCount,
     doneCount,
-    planned: plannedTotal(list.items),
-    inCart: cartTotal(list.items),
+    planned: plannedTotal(list.items, currency),
+    inCart: cartTotal(list.items, currency),
     progress: itemCount === 0 ? 0 : doneCount / itemCount,
   };
 }

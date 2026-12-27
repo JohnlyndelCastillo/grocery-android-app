@@ -28,6 +28,17 @@ describe("makeMoney", () => {
     expect(makeMoney("PHP").format(-5)).toBe(`PHP${NBSP}-5`);
   });
 
+  it("rounds VND to whole đồng and exposes its currency metadata", () => {
+    const vnd = makeMoney("VND");
+    expect(vnd.currency).toBe("VND");
+    expect(vnd.fractionDigits).toBe(0);
+    expect(vnd.format(1500.5)).toBe(`VND${NBSP}1.501`);
+    expect(vnd.format(1500.4)).toBe(`VND${NBSP}1.500`);
+    const php = makeMoney("PHP");
+    expect(php.currency).toBe("PHP");
+    expect(php.fractionDigits).toBe(2);
+  });
+
   it("uses each currency's own digit grouping", () => {
     expect(makeMoney("USD").format(1234567)).toBe(`USD${NBSP}1,234,567`);
     expect(makeMoney("VND").format(1500000)).toBe(`VND${NBSP}1.500.000`);

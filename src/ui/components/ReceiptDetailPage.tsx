@@ -6,9 +6,10 @@ interface ReceiptDetailPageProps {
   receipt: Receipt;
   onBack(): void;
   onDelete(): void;
+  onRepeatTrip(): void;
 }
 
-export function ReceiptDetailPage({ receipt, onBack, onDelete }: ReceiptDetailPageProps) {
+export function ReceiptDetailPage({ receipt, onBack, onDelete, onRepeatTrip }: ReceiptDetailPageProps) {
   return (
     <div id="receipt-detail-page" className="page flex flex-col">
       <header className="list-header">
@@ -20,7 +21,7 @@ export function ReceiptDetailPage({ receipt, onBack, onDelete }: ReceiptDetailPa
         </div>
       </header>
       <main id="screen-scroll" className="page-scroll min-h-0 flex-1">
-        <ReceiptDetail receipt={receipt} onDelete={onDelete} />
+        <ReceiptDetail receipt={receipt} onDelete={onDelete} onRepeat={onRepeatTrip} />
       </main>
     </div>
   );
