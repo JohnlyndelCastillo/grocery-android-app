@@ -61,6 +61,9 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
     onQty(item.id, next);
   }
 
+  const metaParts = [item.category, item.note].filter((part): part is string => Boolean(part));
+  const qtyLabel = item.unit ? `${item.qty} ${item.unit}` : String(item.qty);
+
   return (
     <li
       ref={rowRef}
@@ -103,7 +106,13 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
             <span className={`name block text-item font-medium ${item.checked ? "line-through" : ""}`}>{item.name}</span>
             {compact && (
               <span className="compact-meta num block text-label text-muted">
-                {item.qty} × {money.format(item.price)}
+                {qtyLabel} × {money.format(item.price)}
+                {metaParts.length > 0 ? ` · ${metaParts.join(" · ")}` : ""}
+              </span>
+            )}
+            {!compact && (item.unit || metaParts.length > 0) && (
+              <span className="item-meta block text-label text-muted">
+                {[...(item.unit ? [item.unit] : []), ...metaParts].join(" · ")}
               </span>
             )}
           </div>

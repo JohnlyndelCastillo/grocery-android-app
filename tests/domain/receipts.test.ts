@@ -52,6 +52,12 @@ describe("buildReceipt", () => {
   });
 });
 
+  it("snapshots unit, note and category onto receipt lines", () => {
+    const detailed: Item = { ...rice, unit: "kg", note: "ripe", category: "Produce" };
+    const receipt = buildReceipt([detailed], ctx)!;
+    expect(receipt.lines[0]).toEqual({ name: "Rice", qty: 2, price: 50, unit: "kg", note: "ripe", category: "Produce" });
+  });
+
 describe("receipt list helpers", () => {
   it("puts the newest receipt first and can remove by id", () => {
     const a = buildReceipt([rice], { ...ctx, id: "a" })!;
@@ -68,6 +74,12 @@ describe("itemsFromReceipt", () => {
     let n = 0;
     const items = itemsFromReceipt(receipt, () => `new-${++n}`);
     expect(items).toEqual([{ id: "new-1", name: "Rice", qty: 2, price: 50, checked: false }]);
+  });
+
+  it("restores unit, note and category from receipt lines", () => {
+    const detailed: Item = { ...rice, unit: "kg", note: "ripe", category: "Produce" };
+    const receipt = buildReceipt([detailed], ctx)!;
+    expect(itemsFromReceipt(receipt, () => "x")[0]).toMatchObject({ unit: "kg", note: "ripe", category: "Produce", checked: false });
   });
 
   it("keeps every line, including a zero quantity", () => {

@@ -580,6 +580,26 @@ body { min-width: 320px; background: var(--color-app); }
 }
 .filter-chip.active { border-color: var(--color-green-soft); background: var(--color-green-soft); color: var(--color-green); }
 .item-search-row { margin: 13px 0 10px; }
+.list-view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+/* Higher specificity than .select-field below, so the pill shape actually wins the cascade.
+   appearance:none + a drawn chevron keeps the native boxy arrow face out of the pill. */
+.select-field.sort-select {
+  min-height: 40px;
+  padding: 6px 36px 6px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background-color: var(--color-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px;
+  appearance: none;
+  color: var(--color-ink);
+  font-size: .8125rem;
+  font-weight: 500;
+}
+.list-view-toggle { min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--color-track); color: var(--color-muted); font-size: .8125rem; font-weight: 500; }
+.list-view-toggle[aria-pressed="true"] { background: var(--color-green-soft); color: var(--color-green); }
 
 .summary-card {
   margin-bottom: 12px;
@@ -629,6 +649,8 @@ body { min-width: 320px; background: var(--color-app); }
 }
 .remaining-chip.is-over { background: var(--color-danger-soft); color: var(--color-danger); }
 .remaining-chip.is-quiet { background: var(--color-track); color: var(--color-muted); }
+.planned-budget-row { margin: 8px 2px 0; color: var(--color-muted); font-size: .75rem; font-weight: 500; }
+.planned-budget-row.is-over { color: var(--color-danger); }
 
 .list-progress { margin: 0 3px 10px; color: var(--color-muted); font-size: .75rem; }
 .list-progress .progress { margin-top: 5px; }
@@ -681,6 +703,8 @@ body { min-width: 320px; background: var(--color-app); }
   background: var(--color-surface);
   list-style: none;
 }
+.item-group { margin-bottom: 14px; }
+.item-group-heading { margin: 0 3px 6px; color: var(--color-muted); font-size: .75rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
 .item-list li { border-bottom: 1px solid var(--color-line-soft); }
 .item-list li:last-child { border-bottom: 0; }
 .list-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -751,6 +775,13 @@ input.add-input {
   font-size: .75rem;
   font-weight: 500;
 }
+.suggestion-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.suggestion-chip { display: inline-flex; min-height: 40px; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--color-line-soft); border-radius: 999px; background: var(--color-surface); color: var(--color-ink); font-size: .8125rem; font-weight: 500; }
+.suggestion-chip .suggestion-unit, .suggestion-chip .suggestion-price { color: var(--color-green); font-size: .75rem; font-weight: 600; }
+.duplicate-prompt { margin-top: 8px; padding: 12px 14px; border-radius: 15px; background: var(--color-green-soft); color: var(--color-ink); font-size: .8125rem; line-height: 1.4; }
+.duplicate-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.duplicate-primary { min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--color-green); color: var(--color-on-action); font-size: .75rem; font-weight: 600; }
+.duplicate-secondary { min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--color-surface); color: var(--color-ink); font-size: .75rem; font-weight: 500; }
 
 /* ---- Grocery rows ---- */
 .item-title-row { display: flex; min-width: 0; align-items: center; margin-left: -8px; }

@@ -33,7 +33,14 @@ export function buildReceipt(
     id,
     finishedAt: now.toISOString(),
     currency,
-    lines: bought.map(({ name, qty, price }) => ({ name, qty, price })),
+    lines: bought.map(({ name, qty, price, unit, note, category }) => ({
+      name,
+      qty,
+      price,
+      ...(unit ? { unit } : {}),
+      ...(note ? { note } : {}),
+      ...(category ? { category } : {}),
+    })),
     total: cartTotal(items, currency),
     budget,
     budgetScope: "trip",
@@ -50,7 +57,27 @@ export const addReceipt = (receipts: Receipt[], receipt: Receipt): Receipt[] => 
 export const removeReceipt = (receipts: Receipt[], id: string): Receipt[] =>
   receipts.filter((r) => r.id !== id);
 
-/** Purchased lines become a fresh, fully unchecked list. The receipt is never changed. */
+/** Purchased lines become fresh, fully unchecked items. The receipt is never changed. */
 export function itemsFromReceipt(receipt: Receipt, id: () => string = () => crypto.randomUUID()): Item[] {
-  return receipt.lines.map((line) => ({ id: id(), name: line.name, qty: line.qty, price: line.price, checked: false }));
+  return receipt.lines.map((line) => ({
+    id: id(),
+    name: line.name,
+    qty: line.qty,
+    price: line.price,
+    checked: false,
+    ...(line.unit ? { unit: line.unit } : {}),
+    ...(line.note ? { note: line.note } : {}),
+    ...(line.category ? { category: line.category } : {}),
+  }));
+}
+
+/** The receipt's lines at the given indexes (out-of-range indexes ignored), as fresh unchecked items. */
+export function itemsFromReceiptLines(
+  receipt: Receipt,
+  lineIndexes: readonly number[],
+  id: () => string = () => crypto.randomUUID(),
+): Item[] {
+  const wanted = new Set(lineIndexes);
+  const subset = { ...receipt, lines: receipt.lines.filter((_, index) => wanted.has(index)) };
+  return itemsFromReceipt(subset, id);
 }
