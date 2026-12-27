@@ -4,7 +4,7 @@ import type { ShoppingList as ShoppingListRecord } from "../../domain/types";
 import { filterItems } from "../../domain/search";
 import { loadCompactView, saveCompactView } from "../../storage/viewPreference";
 import type { GroceryList } from "../hooks/useGroceryList";
-import { lightTap, successTap } from "../haptics";
+import { lightTap } from "../haptics";
 import { AddItemForm } from "./AddItemForm";
 import { ShoppingList } from "./ShoppingList";
 import { SummaryCard } from "./SummaryCard";
@@ -18,9 +18,11 @@ interface ListDetailPageProps {
   onOpenBudget(): void;
   onOpenListActions(): void;
   onEditItem(id: string): void;
+  /** Opens the finish-trip confirmation instead of finishing immediately. */
+  onRequestFinishTrip(): void;
 }
 
-export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onOpenListActions, onEditItem }: ListDetailPageProps) {
+export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onOpenListActions, onEditItem, onRequestFinishTrip }: ListDetailPageProps) {
   const [itemQuery, setItemQuery] = useState("");
   const [compact, setCompact] = useState(loadCompactView);
   const neededCount = list.items.filter((item) => !item.checked).length;
@@ -138,10 +140,7 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
             className="tap finish-trip"
             type="button"
             disabled={app.doneCount === 0}
-            onClick={() => {
-              app.finishTrip();
-              void successTap();
-            }}
+            onClick={onRequestFinishTrip}
           >
             Finish trip{app.doneCount > 0 ? ` · ${app.cartText}` : ""}
           </button>

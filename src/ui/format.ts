@@ -1,4 +1,5 @@
 import type { BudgetStatus } from "../domain/budget";
+import { currencyFractionDigits } from "../domain/totals";
 import type { CurrencyCode } from "../domain/types";
 
 export type { CurrencyCode };
@@ -7,6 +8,9 @@ const currencyLocales: Record<CurrencyCode, string> = { PHP: "en-PH", VND: "vi-V
 /** Anything that can turn an amount into text. Components take this, not Intl.NumberFormat. */
 export interface Money {
   format(amount: number): string;
+  currency: CurrencyCode;
+  /** Minor-unit digits: 0 for VND, 2 for PHP/USD. Drives input steps and rounding. */
+  fractionDigits: number;
 }
 
 /**
@@ -16,12 +20,17 @@ export interface Money {
  */
 export function makeMoney(currency: CurrencyCode): Money {
   const locale = currencyLocales[currency];
+  const fractionDigits = currencyFractionDigits(currency);
   const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const cents = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const factor = 10 ** fractionDigits;
   return {
+    currency,
+    fractionDigits,
     format(amount: number): string {
-      const rounded = Math.round(amount * 100) / 100 + 0; // "+ 0" turns -0 into 0
-      return `${currency}\u00a0${(Number.isInteger(rounded) ? whole : cents).format(rounded)}`;
+      const rounded = Math.round(amount * factor) / factor + 0; // "+ 0" turns -0 into 0
+      // Zero-decimal currencies (VND) always use the whole formatter.
+      return `${currency}\u00a0${(fractionDigits === 0 || Number.isInteger(rounded) ? whole : cents).format(rounded)}`;
     },
   };
 }

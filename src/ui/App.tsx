@@ -5,6 +5,7 @@ import type { ShoppingList, Store } from "../domain/types";
 import { BudgetSheet } from "./components/BudgetSheet";
 import { BottomNav } from "./components/BottomNav";
 import { DeleteDialog } from "./components/DeleteDialog";
+import { FinishTripDialog } from "./components/FinishTripDialog";
 import { HistoryPage } from "./components/HistoryPage";
 import { HomePage } from "./components/HomePage";
 import { ItemEditDialog } from "./components/ItemEditDialog";
@@ -18,6 +19,7 @@ import { RepeatTripDialog } from "./components/RepeatTripDialog";
 import { SettingsPage, type SettingsPageView } from "./components/SettingsPage";
 import { StoreManagerDialog } from "./components/StoreManagerDialog";
 import { UndoBanner } from "./components/UndoBanner";
+import { successTap } from "./haptics";
 import { useBackButton } from "./hooks/useBackButton";
 import { useGroceryList } from "./hooks/useGroceryList";
 import { useHashRoute } from "./hooks/useHashRoute";
@@ -27,7 +29,7 @@ interface AppProps {
   storage: GroceryStorage;
 }
 
-type ListDialogState = { mode: "create" } | { mode: "rename"; list: ShoppingList } | null;
+type ListDialogState = { mode: "create" } | { mode: "edit"; list: ShoppingList } | null;
 
 export function App({ storage }: AppProps) {
   const { route, navigate } = useHashRoute();
@@ -41,6 +43,7 @@ export function App({ storage }: AppProps) {
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [deleteList, setDeleteList] = useState<ShoppingList | null>(null);
   const [deleteReceiptId, setDeleteReceiptId] = useState<string | null>(null);
+  const [finishTripOpen, setFinishTripOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<SettingsPageView>("settings");
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -89,6 +92,7 @@ export function App({ storage }: AppProps) {
   // Android Back: sheets and dialogs first, then selection, then a detail's parent, then Home.
   useBackButton(() => {
     if (editingItemId) { setEditingItemId(null); return true; }
+    if (finishTripOpen) { setFinishTripOpen(false); return true; }
     if (budgetOpen) { setBudgetOpen(false); return true; }
     if (listDialog) { setListDialog(null); return true; }
     if (actionsList) { setActionsList(null); return true; }
@@ -150,7 +154,7 @@ export function App({ storage }: AppProps) {
       }
       return;
     }
-    app.renameList(listDialog.list.id, name);
+    app.updateList(listDialog.list.id, name, storeId);
     setListDialog(null);
   }
 
@@ -222,13 +226,14 @@ export function App({ storage }: AppProps) {
           onOpenBudget={() => setBudgetOpen(true)}
           onOpenListActions={() => setActionsList(selectedList)}
           onEditItem={setEditingItemId}
+          onRequestFinishTrip={() => setFinishTripOpen(true)}
         />
       ) : null
     ) : route.name === "history" ? (
       <HistoryPage app={app} onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })} onStartList={() => navigate({ name: "lists" })} />
     ) : route.name === "receipt" ? (
       selectedReceipt ? (
-        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} />
+        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} onRepeatTrip={() => pickRepeatReceipt(selectedReceipt.id)} />
       ) : null
     ) : (
       <SettingsPage
@@ -277,23 +282,41 @@ export function App({ storage }: AppProps) {
 
       <ListDialog
         open={listDialog !== null}
-        title={listDialog?.mode === "rename" ? "Rename list" : "New list"}
-        initialName={listDialog?.mode === "rename" ? listDialog.list.name : ""}
+        title={listDialog?.mode === "edit" ? "Edit list" : "New list"}
+        initialName={listDialog?.mode === "edit" ? listDialog.list.name : ""}
         stores={app.stores}
-        initialStoreId={listDialog?.mode === "rename" ? listDialog.list.storeId : null}
-        submitLabel={listDialog?.mode === "rename" ? "Save" : "Create list"}
-        showStore={listDialog?.mode !== "rename"}
+        initialStoreId={listDialog?.mode === "edit" ? listDialog.list.storeId : null}
+        submitLabel={listDialog?.mode === "edit" ? "Save" : "Create list"}
         onCancel={() => setListDialog(null)}
         onSubmit={submitListDialog}
+      />
+
+      <FinishTripDialog
+        open={finishTripOpen}
+        message={(() => {
+          const done = selectedList?.items.filter((item) => item.checked).length ?? 0;
+          const total = selectedList?.items.length ?? 0;
+          const noun = total === 1 ? "item" : "items";
+          const remaining = total - done;
+          return `Finish trip with ${done} of ${total} ${noun} in cart? A receipt for ${app.cartText} will be saved in History.${
+            remaining > 0 ? " Items not in your cart stay on the list." : " Your cart will be reset for the next trip."
+          }`;
+        })()}
+        onCancel={() => setFinishTripOpen(false)}
+        onConfirm={() => {
+          setFinishTripOpen(false);
+          app.finishTrip();
+          void successTap();
+        }}
       />
 
       <ListActionsDialog
         open={actionsList !== null}
         list={actionsList}
         onClose={() => setActionsList(null)}
-        onRename={() => {
+        onEdit={() => {
           if (!actionsList) return;
-          setListDialog({ mode: "rename", list: actionsList });
+          setListDialog({ mode: "edit", list: actionsList });
           setActionsList(null);
         }}
         onDuplicate={() => { if (actionsList) duplicate(actionsList); }}

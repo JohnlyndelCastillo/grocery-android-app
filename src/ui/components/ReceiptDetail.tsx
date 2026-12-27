@@ -1,24 +1,25 @@
 import { budgetStatus } from "../../domain/budget";
-import { lineTotal, round2 } from "../../domain/totals";
+import { lineTotal, roundForCurrency } from "../../domain/totals";
 import type { Receipt } from "../../domain/types";
 import { formatReceiptDate, makeMoney } from "../format";
 
 interface ReceiptDetailProps {
   receipt: Receipt | null;
   onDelete(): void;
+  onRepeat?(): void;
 }
 
 // A saved trip, top to bottom: when, the total, each line, how it compared with its budget, and Delete.
 // It is a snapshot, so it uses the currency the trip was made in, not the one selected now.
-export function ReceiptDetail({ receipt, onDelete }: ReceiptDetailProps) {
+export function ReceiptDetail({ receipt, onDelete, onRepeat }: ReceiptDetailProps) {
   if (!receipt) return null;
   const money = makeMoney(receipt.currency);
-  const status = budgetStatus(receipt.total, receipt.budget);
+  const status = budgetStatus(receipt.total, receipt.budget, receipt.currency);
   const hasTripBudget = receipt.budgetScope === "trip";
   const over = status.state === "over";
   const savedRemaining = receipt.remainingBudgetAtTime;
   const hasSavedRemaining = typeof savedRemaining === "number";
-  const remainingAmount = hasSavedRemaining ? Math.abs(round2(savedRemaining)) : status.state === "none" ? 0 : status.amount;
+  const remainingAmount = hasSavedRemaining ? Math.abs(roundForCurrency(savedRemaining, receipt.currency)) : status.state === "none" ? 0 : status.amount;
   const remainingOver = hasSavedRemaining ? savedRemaining < 0 : over;
 
   return (
@@ -42,7 +43,7 @@ export function ReceiptDetail({ receipt, onDelete }: ReceiptDetailProps) {
               <span className="block text-[0.9375rem] font-medium [overflow-wrap:anywhere]">{line.name}</span>
               <span className="num block text-label text-muted">{line.qty} × {money.format(line.price)}</span>
             </span>
-            <span className="num shrink-0 whitespace-nowrap pt-0.5 text-body font-medium">{money.format(lineTotal({ ...line, id: "", checked: true }))}</span>
+            <span className="num shrink-0 whitespace-nowrap pt-0.5 text-body font-medium">{money.format(lineTotal({ ...line, id: "", checked: true }, receipt.currency))}</span>
           </li>
         ))}
       </ul>
@@ -60,6 +61,9 @@ export function ReceiptDetail({ receipt, onDelete }: ReceiptDetailProps) {
         </section>
       )}
 
+      {onRepeat && (
+        <button id="repeat-trip" className="repeat-trip tap" type="button" onClick={onRepeat}>Repeat trip</button>
+      )}
       <button id="delete-receipt" className="delete-receipt tap" type="button" onClick={onDelete}>Delete receipt</button>
     </div>
   );

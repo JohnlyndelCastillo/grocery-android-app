@@ -136,6 +136,12 @@ describe("listSummary", () => {
   it("reports zero progress for an empty list", () => {
     expect(listSummary(makeList("Empty", []))).toMatchObject({ itemCount: 0, doneCount: 0, progress: 0 });
   });
+
+  it("rounds totals to whole đồng when the currency is VND", () => {
+    const list = makeList("Weekly", [makeItem({ qty: 1, price: 100.6, checked: true }), makeItem({ id: "2", qty: 1, price: 100.6 })]);
+    expect(listSummary(list, "VND")).toMatchObject({ planned: 202, inCart: 101 });
+    expect(listSummary(list)).toMatchObject({ planned: 201.2, inCart: 100.6 });
+  });
 });
 
 describe("receipt selectors", () => {

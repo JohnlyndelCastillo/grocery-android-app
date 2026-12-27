@@ -62,7 +62,7 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
                   {group.name}
                 </div>
                 {group.lists.map((list) => {
-                  const summary = listSummary(list);
+                  const summary = listSummary(list, app.currency);
                   return (
                     <article key={list.id} className="card list-card">
                       <button className="list-open" type="button" onClick={() => onOpenList(list.id)}>
@@ -92,7 +92,7 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
                     <button className="list-open" type="button" onClick={() => onOpenListActions(list)}>
                       <span className="list-card-top">
                         <span className="list-name truncate">{list.name}</span>
-                        <span className="list-total num">{app.money.format(listSummary(list).planned)}</span>
+                        <span className="list-total num">{app.money.format(listSummary(list, app.currency).planned)}</span>
                       </span>
                       <span className="list-meta block">{itemCountLabel(list.items.length)} · Archived</span>
                     </button>
