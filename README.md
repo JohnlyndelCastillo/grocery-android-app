@@ -65,7 +65,7 @@ For a release APK, use the combined build and sync command with Java 21.
 npm run build:android:release
 ```
 
-The release APK is written to `android/app/build/outputs/apk/release/grocery-list-v3.0.0-release.apk` for version 3.0.0. APKs are generated locally and excluded from Git. After merging, build the merged revision and follow the [release notes](docs/release-notes.md) to share the updated APK through Drive.
+The release APK is written to `android/app/build/outputs/apk/release/grocery-list-v4.0.0-release.apk` for version 4.0.0. APKs are generated locally and excluded from Git. After merging, build the merged revision and follow the [release notes](docs/release-notes.md) to share the updated APK through Drive.
 
 ## Data and privacy
 
