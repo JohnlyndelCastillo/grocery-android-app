@@ -42,6 +42,8 @@ export interface Receipt {
   storeName?: string | null;
   // What was left of this trip's budget when the receipt was saved.
   remainingBudgetAtTime?: number | null;
+  /** Optional free-text note added when editing the receipt (Phase 3). */
+  note?: string;
 }
 
 // A named shopping list. Items stay in the existing shape so the grocery row
@@ -53,6 +55,8 @@ export interface ShoppingList {
   items: Item[];
   /** Limit for the current shopping trip on this list; cleared when the trip is finished. */
   tripBudget?: number | null;
+  /** Pinned lists stay at the top of Home and Lists regardless of `updatedAt` (Phase 3). */
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
   lastShoppedAt: string | null;
@@ -74,4 +78,6 @@ export interface AppStateV2 {
   stores: Store[];
   receipts: Receipt[];
   activeListId: string | null;
+  /** Optional monthly spending target in the currently selected currency (Phase 3). */
+  monthlyBudgetTarget?: number | null;
 }

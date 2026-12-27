@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ChevronLeft, Ellipsis } from "lucide-react";
+import { ChevronLeft, Ellipsis, Share2 } from "lucide-react";
 import { groupItemsByCategory, sortItems, type ItemSort } from "../../domain/items";
 import type { ShoppingList as ShoppingListRecord } from "../../domain/types";
 import { filterItems } from "../../domain/search";
 import { loadCompactView, loadGroupByAisle, loadItemSort, saveCompactView, saveGroupByAisle, saveItemSort } from "../../storage/viewPreference";
 import type { GroceryList } from "../hooks/useGroceryList";
 import { lightTap } from "../haptics";
+import { formatListAsText, shareOrCopyText } from "../share";
 import { AddItemForm } from "./AddItemForm";
 import { ShoppingList } from "./ShoppingList";
 import { SummaryCard } from "./SummaryCard";
@@ -67,12 +68,29 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
           </button>
           <div className="min-w-0">
             <h1 id="list-detail-title" className="detail-title">{list.name}</h1>
-            <p id="list-detail-store" className="detail-store">{storeName ?? "No store"}{list.archivedAt ? " · Archived" : ""}</p>
+            <p id="list-detail-store" className="detail-store">{storeName ?? "No store"}{list.pinned ? " · Pinned" : ""}{list.archivedAt ? " · Archived" : ""}</p>
           </div>
         </div>
-        <button id="open-list-actions" className="icon-button" type="button" aria-label="List options" onClick={onOpenListActions}>
-          <Ellipsis className="size-[1.125rem]" strokeWidth={2.5} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            id="share-list"
+            className="icon-button"
+            type="button"
+            aria-label="Share list"
+            onClick={() => {
+              void (async () => {
+                const outcome = await shareOrCopyText(formatListAsText(list, storeName, app.money), list.name);
+                if (outcome === "copied") app.showNotice("List copied to clipboard.");
+                else if (outcome === "failed") app.showNotice("Could not share or copy this list.");
+              })();
+            }}
+          >
+            <Share2 className="size-[1.125rem]" strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button id="open-list-actions" className="icon-button" type="button" aria-label="List options" onClick={onOpenListActions}>
+            <Ellipsis className="size-[1.125rem]" strokeWidth={2.5} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <main id="screen-scroll" className="detail-page-scroll page-scroll min-h-0 flex-1">

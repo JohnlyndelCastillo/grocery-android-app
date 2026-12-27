@@ -21,7 +21,9 @@ import {
   renameStore,
   restoreList,
   setActiveList,
+  setListPinned,
   setListTripBudget,
+  setMonthlyBudgetTarget,
   storeName,
   updateList,
   updateListItems,
@@ -116,6 +118,29 @@ describe("list helpers", () => {
     expect(next.lists[0]).toMatchObject({ items, updatedAt: now.toISOString() });
     expect(next.lists[1]).toBe(other);
     expect(updateListItems(state, "missing", items)).toBe(state);
+  });
+
+  it("pins and unpins a list, bumping its timestamp", () => {
+    const state = makeState({ lists: [makeList("Weekly")] });
+    expect(setListPinned(state, "list-1", true, now).lists[0]).toMatchObject({ pinned: true, updatedAt: now.toISOString() });
+    const pinned = setListPinned(state, "list-1", true, now);
+    expect(setListPinned(pinned, "list-1", false, now).lists[0].pinned).toBe(false);
+    expect(setListPinned(state, "missing", true)).toBe(state);
+  });
+
+  it("does not carry the pin over to a duplicate list", () => {
+    const source = makeList("Weekly", items, { pinned: true });
+    const state = makeState({ lists: [source] });
+    const result = duplicateList(state, source.id, { id: "copy", now })!;
+    expect(result.list.pinned).toBeFalsy();
+  });
+
+  it("sets and clears the monthly spending target, rejecting invalid amounts", () => {
+    const state = makeState();
+    expect(setMonthlyBudgetTarget(state, 5000).monthlyBudgetTarget).toBe(5000);
+    expect(setMonthlyBudgetTarget(setMonthlyBudgetTarget(state, 5000), null).monthlyBudgetTarget).toBeNull();
+    expect(setMonthlyBudgetTarget(state, -1)).toBe(state);
+    expect(setMonthlyBudgetTarget(state, Number.NaN)).toBe(state);
   });
 
   it("marks a list as shopped", () => {

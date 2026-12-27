@@ -57,6 +57,50 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
               </div>
             </section>
 
+            <section id="spending-insights" className="card insights-card" aria-label="Spending insights">
+              <div className="eyebrow">Compared with last month</div>
+              {app.spendingInsights.previous.total === 0 && app.spendingInsights.current.total === 0 ? (
+                <p className="m-0 mt-1 text-body text-muted">No spending in the last two months yet.</p>
+              ) : (
+                <>
+                  <div className="insight-row">
+                    <span>{app.spendingInsights.previous.total === 0 ? "No spending last month" : `${formatMonthLabel(app.spendingInsights.previous.month)}: ${money.format(app.spendingInsights.previous.total)}`}</span>
+                    <span className="num font-medium text-ink">
+                      {app.spendingInsights.changePercent !== null
+                        ? `${app.spendingInsights.changeAmount >= 0 ? "+" : "−"}${Math.abs(app.spendingInsights.changePercent)}%`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="insight-row">
+                    <span>Average trip this month</span>
+                    <span className="num font-medium text-ink">{app.spendingInsights.current.tripCount > 0 ? money.format(app.spendingInsights.current.averageTripCost) : "—"}</span>
+                  </div>
+                  {app.spendingInsights.byStore.length > 0 && (
+                    <div id="spending-by-store" className="mt-3">
+                      <p className="m-0 mb-1 text-label font-semibold text-muted">By store this month</p>
+                      {app.spendingInsights.byStore.map((store) => (
+                        <div key={store.name} className="insight-row">
+                          <span className="min-w-0 truncate">{store.name} · {tripCountLabel(store.tripCount)}</span>
+                          <span className="num font-medium text-ink">{money.format(store.total)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {app.priceChanges.length > 0 && (
+                    <div id="price-changes" className="mt-3">
+                      <p className="m-0 mb-1 text-label font-semibold text-muted">Price changes</p>
+                      {app.priceChanges.slice(0, 5).map((change) => (
+                        <div key={change.name} className="insight-row">
+                          <span className="min-w-0 truncate">{change.name}: {money.format(change.previousPrice)} → {money.format(change.currentPrice)}{change.changePercent !== null ? ` (${change.changeAmount >= 0 ? "+" : "−"}${Math.abs(change.changePercent)}%)` : ""}</span>
+                          <span className="num shrink-0 text-label text-muted">{formatShortDate(change.finishedAt)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
             {filteredReceipts.length === 0 ? (
               <section id="receipts-no-results" className="card empty-history mt-5" aria-label="No matching receipts">
                 <p className="m-0 text-[0.875rem] font-medium text-ink">No receipts match your search and filters.</p>

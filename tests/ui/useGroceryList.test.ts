@@ -355,6 +355,56 @@ describe("useGroceryList: phase 2 items, suggestions and repeat", () => {
   });
 });
 
+describe("useGroceryList: phase 3", () => {
+  it("saves, rounds and clears the monthly spending target", () => {
+    const { result, saved } = setup();
+    act(() => result.current.saveMonthlyBudgetTarget("1000.456"));
+    expect(result.current.monthlyBudgetTarget).toBe(1000.46);
+    expect(saved().monthlyBudgetTarget).toBe(1000.46);
+    act(() => result.current.saveMonthlyBudgetTarget("-5"));
+    expect(result.current.monthlyBudgetTarget).toBe(1000.46); // invalid is ignored
+    act(() => result.current.saveMonthlyBudgetTarget(""));
+    expect(result.current.monthlyBudgetTarget).toBeNull();
+  });
+
+  it("edits receipt metadata and adds a forgotten line", () => {
+    const receipt = makeReceipt({ id: "r1", storeName: "Market", lines: [{ name: "Rice", qty: 2, price: 50 }] });
+    const test = makeStorage(makeState({ receipts: [receipt] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    act(() => result.current.updateReceipt("r1", { storeName: " Corner shop ", note: "weekly", finishedAt: "2026-11-03T09:00:00.000Z" }));
+    expect(result.current.receipts[0]).toMatchObject({ storeName: "Corner shop", note: "weekly", finishedAt: "2026-11-03T09:00:00.000Z" });
+    act(() => result.current.addReceiptLine("r1", { name: "Milk", qty: 1, price: 120 }));
+    expect(result.current.receipts[0].lines).toHaveLength(2);
+    expect(result.current.receipts[0].total).toBe(220);
+    expect(test.saved().receipts[0].total).toBe(220);
+  });
+
+  it("pins and unpins a list", () => {
+    const { result, saved } = setup();
+    act(() => result.current.setListPinned("list-1", true));
+    expect(result.current.lists[0].pinned).toBe(true);
+    expect(saved().lists[0].pinned).toBe(true);
+    act(() => result.current.setListPinned("list-1", false));
+    expect(result.current.lists[0].pinned).toBe(false);
+  });
+
+  it("exposes spending insights and price changes for the selected currency", () => {
+    const thisMonth = new Date();
+    const lastMonth = new Date(thisMonth.getFullYear(), thisMonth.getMonth() - 1, 15);
+    const receipts = [
+      makeReceipt({ id: "cur", finishedAt: thisMonth.toISOString(), total: 600, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "prev", finishedAt: lastMonth.toISOString(), total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const test = makeStorage(makeState({ receipts }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    expect(result.current.spendingInsights.current.total).toBe(600);
+    expect(result.current.spendingInsights.previous.total).toBe(500);
+    expect(result.current.priceChanges).toEqual([
+      expect.objectContaining({ name: "Rice", currentPrice: 55, previousPrice: 50 }),
+    ]);
+  });
+});
+
 describe("useGroceryList: batched actions use the latest state", () => {
   it("keeps every addItem and mutation made in the same event", () => {
     const { result, saved } = setup();
