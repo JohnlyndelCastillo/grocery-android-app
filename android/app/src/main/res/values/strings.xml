@@ -4,4 +4,8 @@
     <string name="title_activity_main">Grocery List</string>
     <string name="package_name">com.johnlyn.grocery</string>
     <string name="custom_url_scheme">com.johnlyn.grocery</string>
+    <string name="shortcut_new_list_short">New list</string>
+    <string name="shortcut_new_list_long">Create a new grocery list</string>
+    <string name="shortcut_resume_short">Resume</string>
+    <string name="shortcut_resume_long">Resume shopping</string>
 </resources>

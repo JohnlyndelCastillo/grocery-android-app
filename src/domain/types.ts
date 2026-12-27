@@ -1,10 +1,16 @@
+export type ItemCategory = "Produce" | "Dairy" | "Meat" | "Pantry" | "Frozen" | "Household" | "Other";
+
 // The shape of one grocery item. TypeScript checks every use of it.
+// `unit`, `note`, and `category` are optional so items saved before Phase 2 keep loading unchanged.
 export interface Item {
   id: string;
   name: string;
   qty: number;
   price: number; // price per unit
   checked: boolean; // true = already in the cart
+  unit?: string; // e.g. "kg", "pcs", "pack"
+  note?: string; // e.g. "low sodium", "ripe"
+  category?: ItemCategory; // aisle grouping; omitted means uncategorized
 }
 
 export type CurrencyCode = "PHP" | "VND" | "USD";
@@ -14,6 +20,9 @@ export interface ReceiptLine {
   name: string;
   qty: number;
   price: number; // price per unit
+  unit?: string;
+  note?: string;
+  category?: ItemCategory;
 }
 
 // A saved snapshot of a finished trip. It copies the data instead of pointing at
@@ -33,6 +42,8 @@ export interface Receipt {
   storeName?: string | null;
   // What was left of this trip's budget when the receipt was saved.
   remainingBudgetAtTime?: number | null;
+  /** Optional free-text note added when editing the receipt (Phase 3). */
+  note?: string;
 }
 
 // A named shopping list. Items stay in the existing shape so the grocery row
@@ -44,6 +55,8 @@ export interface ShoppingList {
   items: Item[];
   /** Limit for the current shopping trip on this list; cleared when the trip is finished. */
   tripBudget?: number | null;
+  /** Pinned lists stay at the top of Home and Lists regardless of `updatedAt` (Phase 3). */
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
   lastShoppedAt: string | null;
@@ -65,4 +78,6 @@ export interface AppStateV2 {
   stores: Store[];
   receipts: Receipt[];
   activeListId: string | null;
+  /** Optional monthly spending target in the currently selected currency (Phase 3). */
+  monthlyBudgetTarget?: number | null;
 }

@@ -4,11 +4,15 @@ import { ReceiptDetail } from "./ReceiptDetail";
 
 interface ReceiptDetailPageProps {
   receipt: Receipt;
+  receipts: Receipt[];
   onBack(): void;
   onDelete(): void;
+  onRepeatTrip(): void;
+  onEdit(): void;
+  onShare(): void;
 }
 
-export function ReceiptDetailPage({ receipt, onBack, onDelete }: ReceiptDetailPageProps) {
+export function ReceiptDetailPage({ receipt, receipts, onBack, onDelete, onRepeatTrip, onEdit, onShare }: ReceiptDetailPageProps) {
   return (
     <div id="receipt-detail-page" className="page flex flex-col">
       <header className="list-header">
@@ -20,7 +24,7 @@ export function ReceiptDetailPage({ receipt, onBack, onDelete }: ReceiptDetailPa
         </div>
       </header>
       <main id="screen-scroll" className="page-scroll min-h-0 flex-1">
-        <ReceiptDetail receipt={receipt} onDelete={onDelete} />
+        <ReceiptDetail receipt={receipt} receipts={receipts} onDelete={onDelete} onRepeat={onRepeatTrip} onEdit={onEdit} onShare={onShare} />
       </main>
     </div>
   );

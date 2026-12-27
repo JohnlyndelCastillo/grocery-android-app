@@ -258,6 +258,205 @@ describe("useGroceryList: finishing a trip", () => {
   });
 });
 
+describe("useGroceryList: phase 2 items, suggestions and repeat", () => {
+  it("adds items with qty, price, unit and category options", () => {
+    const { result, saved } = setup();
+    act(() => result.current.addItem("Chicken", { qty: 2, price: 180, unit: "kg", category: "Meat" }));
+    expect(result.current.items[2]).toMatchObject({ name: "Chicken", qty: 2, price: 180, unit: "kg", category: "Meat", checked: false });
+    expect(saved().lists[0].items[2].unit).toBe("kg");
+  });
+
+  it("finds an existing item by name for the duplicate prompt", () => {
+    const { result } = setup();
+    expect(result.current.findItemByName("EGGS")?.id).toBe("2");
+    expect(result.current.findItemByName("Milk")).toBeNull();
+  });
+
+  it("edits unit, note and category, clearing them when emptied", () => {
+    const { result } = setup();
+    act(() => result.current.editItem("2", { name: "Eggs", qty: 12, price: 8, unit: "pcs", note: "brown", category: "Dairy" }));
+    expect(result.current.items[1]).toMatchObject({ unit: "pcs", note: "brown", category: "Dairy" });
+    act(() => result.current.editItem("2", { name: "Eggs", qty: 12, price: 8, unit: " ", note: "", category: undefined }));
+    expect(result.current.items[1].unit).toBeUndefined();
+    expect(result.current.items[1].note).toBeUndefined();
+    expect(result.current.items[1].category).toBeUndefined();
+  });
+
+  it("moves an item up and down in manual order", () => {
+    const { result } = setup();
+    act(() => result.current.moveItem("2", -1));
+    expect(result.current.items.map((i) => i.id)).toEqual(["2", "1"]);
+    act(() => result.current.moveItem("2", 1));
+    expect(result.current.items.map((i) => i.id)).toEqual(["1", "2"]);
+  });
+
+  it("exposes same-currency price memory as suggestions", () => {
+    const receipt = makeReceipt({
+      id: "r1", currency: "PHP", storeName: "Market",
+      lines: [{ name: "Rice", qty: 2, price: 55, unit: "kg", category: "Pantry" }],
+    });
+    const otherCurrency = makeReceipt({ id: "r2", currency: "USD", lines: [{ name: "Milk", qty: 1, price: 3 }] });
+    const test = makeStorage(makeState({ lists: [makeList("My list", [eggs])], activeListId: "list-1", receipts: [receipt, otherCurrency] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    expect(result.current.itemSuggestions.find((s) => s.name === "Rice")).toMatchObject({ price: 55, unit: "kg", category: "Pantry", storeName: "Market" });
+    expect(result.current.itemSuggestions.some((s) => s.name === "Milk")).toBe(false); // USD receipt excluded under PHP
+  });
+
+  it("reports planned-vs-budget separately from cart-vs-budget", () => {
+    const { result } = setup([rice, eggs], 100);
+    expect(result.current.plannedAmount).toBe(130);
+    expect(result.current.plannedBudgetStatus).toEqual({ state: "over", amount: 30 });
+    expect(result.current.budgetStatus).toEqual({ state: "exact", amount: 0 });
+  });
+
+  it("repeats only the selected receipt lines into a new list", () => {
+    const receipt = makeReceipt({
+      id: "r1", listName: "Weekly",
+      lines: [
+        { name: "Rice", qty: 2, price: 50, unit: "kg" },
+        { name: "Milk", qty: 1, price: 120, unit: "L", category: "Dairy" },
+      ],
+    });
+    const test = makeStorage(makeState({ receipts: [receipt] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    let list: ReturnType<typeof result.current.repeatReceipt> = null;
+    act(() => { list = result.current.repeatReceipt("r1", { lineIndexes: [1] }); });
+    expect(list!.items).toEqual([expect.objectContaining({ name: "Milk", unit: "L", category: "Dairy", checked: false })]);
+    expect(result.current.lists).toHaveLength(1);
+  });
+
+  it("merges selected receipt lines into an existing list instead of creating one", () => {
+    const receipt = makeReceipt({
+      id: "r1", listName: "Weekly",
+      lines: [
+        { name: "Rice", qty: 2, price: 50 },
+        { name: "Milk", qty: 1, price: 120 },
+      ],
+    });
+    const target = makeList("Pantry", [eggs]);
+    const test = makeStorage(makeState({ lists: [target], activeListId: "list-1", receipts: [receipt] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    let merged: ReturnType<typeof result.current.repeatReceipt> = null;
+    act(() => { merged = result.current.repeatReceipt("r1", { lineIndexes: [0], targetListId: "list-1" }); });
+    expect(merged!.id).toBe("list-1");
+    expect(result.current.lists).toHaveLength(1);
+    expect(result.current.lists[0].items.map((i) => i.name)).toEqual(["Eggs", "Rice"]);
+    expect(test.saved().lists[0].items.map((i) => i.name)).toEqual(["Eggs", "Rice"]);
+  });
+
+  it("returns null when merging into a missing list or repeating no lines", () => {
+    const receipt = makeReceipt({ id: "r1", lines: [{ name: "Rice", qty: 1, price: 50 }] });
+    const test = makeStorage(makeState({ lists: [makeList("Pantry", [eggs])], activeListId: "list-1", receipts: [receipt] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    act(() => { expect(result.current.repeatReceipt("r1", { targetListId: "missing" })).toBeNull(); });
+    act(() => { expect(result.current.repeatReceipt("r1", { lineIndexes: [] })).toBeNull(); });
+    expect(result.current.lists).toHaveLength(1);
+    expect(result.current.lists[0].items).toHaveLength(1);
+  });
+});
+
+describe("useGroceryList: phase 3", () => {
+  it("saves, rounds and clears the monthly spending target", () => {
+    const { result, saved } = setup();
+    act(() => result.current.saveMonthlyBudgetTarget("1000.456"));
+    expect(result.current.monthlyBudgetTarget).toBe(1000.46);
+    expect(saved().monthlyBudgetTarget).toBe(1000.46);
+    act(() => result.current.saveMonthlyBudgetTarget("-5"));
+    expect(result.current.monthlyBudgetTarget).toBe(1000.46); // invalid is ignored
+    act(() => result.current.saveMonthlyBudgetTarget(""));
+    expect(result.current.monthlyBudgetTarget).toBeNull();
+  });
+
+  it("edits receipt metadata and adds a forgotten line", () => {
+    const receipt = makeReceipt({ id: "r1", storeName: "Market", lines: [{ name: "Rice", qty: 2, price: 50 }] });
+    const test = makeStorage(makeState({ receipts: [receipt] }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    act(() => result.current.updateReceipt("r1", { storeName: " Corner shop ", note: "weekly", finishedAt: "2026-11-03T09:00:00.000Z" }));
+    expect(result.current.receipts[0]).toMatchObject({ storeName: "Corner shop", note: "weekly", finishedAt: "2026-11-03T09:00:00.000Z" });
+    act(() => result.current.addReceiptLine("r1", { name: "Milk", qty: 1, price: 120 }));
+    expect(result.current.receipts[0].lines).toHaveLength(2);
+    expect(result.current.receipts[0].total).toBe(220);
+    expect(test.saved().receipts[0].total).toBe(220);
+  });
+
+  it("pins and unpins a list", () => {
+    const { result, saved } = setup();
+    act(() => result.current.setListPinned("list-1", true));
+    expect(result.current.lists[0].pinned).toBe(true);
+    expect(saved().lists[0].pinned).toBe(true);
+    act(() => result.current.setListPinned("list-1", false));
+    expect(result.current.lists[0].pinned).toBe(false);
+  });
+
+  it("exposes spending insights and price changes for the selected currency", () => {
+    const thisMonth = new Date();
+    const lastMonth = new Date(thisMonth.getFullYear(), thisMonth.getMonth() - 1, 15);
+    const receipts = [
+      makeReceipt({ id: "cur", finishedAt: thisMonth.toISOString(), total: 600, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "prev", finishedAt: lastMonth.toISOString(), total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const test = makeStorage(makeState({ receipts }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    expect(result.current.spendingInsights.current.total).toBe(600);
+    expect(result.current.spendingInsights.previous.total).toBe(500);
+    expect(result.current.priceChanges).toEqual([
+      expect.objectContaining({ name: "Rice", currentPrice: 55, previousPrice: 50 }),
+    ]);
+  });
+});
+
+describe("useGroceryList: batched actions use the latest state", () => {
+  it("keeps every addItem and mutation made in the same event", () => {
+    const { result, saved } = setup();
+    const api = result.current; // captured once, before any re-render
+    act(() => {
+      api.addItem("Milk");
+      api.addItem("Bread");
+      api.setQty("2", 5);
+      api.setPrice("2", 40);
+    });
+    expect(result.current.items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk", "Bread"]);
+    expect(result.current.items.find((i) => i.id === "2")).toMatchObject({ qty: 5, price: 40 });
+    expect(saved().lists[0].items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk", "Bread"]);
+  });
+
+  it("finishes a trip with items checked in the same event", () => {
+    const { result, saved } = setup([rice, eggs], 500);
+    const api = result.current;
+    act(() => {
+      api.setChecked("2", true);
+      api.finishTrip();
+    });
+    expect(saved().receipts).toHaveLength(1);
+    expect(saved().receipts[0]).toMatchObject({ total: 130, remainingBudgetAtTime: 370 });
+    expect(saved().receipts[0].lines.map((line) => line.name)).toEqual(["Rice", "Eggs"]);
+  });
+
+  it("duplicates a list including items added in the same event", () => {
+    const { result } = setup();
+    const api = result.current;
+    let copy: ReturnType<typeof api.duplicateList> = null;
+    act(() => {
+      api.addItem("Milk");
+      copy = api.duplicateList("list-1");
+    });
+    expect(copy!.items.map((i) => i.name)).toEqual(["Rice", "Eggs", "Milk"]);
+    expect(result.current.lists).toHaveLength(2);
+  });
+
+  it("deleting with undo in one event restores exactly what was deleted", () => {
+    const { result } = setup();
+    const api = result.current;
+    act(() => {
+      api.addItem("Milk");
+      api.quickDelete("2", "Eggs");
+    });
+    expect(result.current.items.map((i) => i.name)).toEqual(["Rice", "Milk"]);
+    act(() => result.current.undoDelete());
+    expect(result.current.items.map((i) => i.name).sort()).toEqual(["Eggs", "Milk", "Rice"]);
+  });
+});
+
 describe("useGroceryList: lists", () => {
   it("creates a list, makes it active and opens its empty editing session", () => {
     const { result } = setup([], null);
@@ -298,6 +497,18 @@ describe("useGroceryList: lists", () => {
 
     act(() => result.current.deleteList(copy!.id));
     expect(result.current.lists.map((list) => list.id)).toEqual(["list-1"]);
+  });
+
+  it("edits a list's name and store, and moves it between stores", () => {
+    const market = makeStore({ id: "market", name: "Market" });
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const test = makeStorage(makeState({ lists: [makeList("Weekly", [rice])], stores: [market, bakery], activeListId: "list-1" }));
+    const { result } = renderHook(() => useGroceryList(test.storage));
+    act(() => result.current.updateList("list-1", "  Bakery weekly  ", "bakery"));
+    expect(result.current.lists[0]).toMatchObject({ name: "Bakery weekly", storeId: "bakery" });
+    act(() => result.current.moveListToStore("list-1", null));
+    expect(result.current.lists[0].storeId).toBeNull();
+    expect(test.saved().lists[0].storeId).toBeNull();
   });
 
   it("switches the active list and resets tab and selection", () => {

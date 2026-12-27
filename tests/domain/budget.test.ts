@@ -9,6 +9,9 @@ describe("budgetStatus", () => {
     expect(budgetStatus(120, 100)).toEqual({ state: "over", amount: 20 });
     expect(budgetStatus(100, 100)).toEqual({ state: "exact", amount: 0 });
     expect(budgetStatus(60, 100)).toEqual({ state: "left", amount: 40 });
+    // VND diffs round to whole đồng: a fractional remainder is not "over".
+    expect(budgetStatus(100.4, 100, "VND")).toEqual({ state: "exact", amount: 0 });
+    expect(budgetStatus(151, 100, "VND")).toEqual({ state: "over", amount: 51 });
   });
 });
 

@@ -24,7 +24,10 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
   const spending = monthSpending(app.receipts, app.currency);
   const monthLabel = formatMonthLabel(currentMonth);
   const list = continueList(app.state);
-  const summary = list ? listSummary(list) : null;
+  const summary = list ? listSummary(list, app.currency) : null;
+  const monthlyTarget = app.monthlyBudgetTarget;
+  const monthlyPercent = monthlyTarget !== null && monthlyTarget > 0 ? Math.min(100, Math.round((spending.total / monthlyTarget) * 100)) : null;
+  const monthlyRemaining = monthlyTarget !== null ? monthlyTarget - spending.total : null;
   const recent = recentReceipts(app.state, 3);
   const hasLists = app.lists.length > 0;
   const activeLists = app.lists.filter((entry) => entry.archivedAt === null);
@@ -47,7 +50,7 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
           id="home-monthly-summary"
           className="home-spending-card mt-4"
           type="button"
-          aria-label={`${monthLabel} spending summary. Open history`}
+          aria-label={`${monthLabel} spending summary${monthlyTarget !== null ? `. ${app.money.format(spending.total)} of ${app.money.format(monthlyTarget)} monthly target` : ""}. Open history`}
           onClick={onOpenHistory}
         >
           <span className="flex items-center justify-between gap-3">
@@ -59,6 +62,17 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
           </span>
           <span id="home-month-spending" className="budget-amount num block">{app.money.format(spending.total)}</span>
           <span className="monthly-spend-caption block">{spending.tripCount > 0 ? `${tripCountLabel(spending.tripCount)} completed` : "No completed trips this month yet."}</span>
+          {monthlyTarget !== null && monthlyPercent !== null && monthlyRemaining !== null && (
+            <>
+              <span className="progress monthly-target-progress block" role="progressbar" aria-label="Progress toward monthly spending target" aria-valuenow={monthlyPercent} aria-valuemin={0} aria-valuemax={100}>
+                <i className="block" style={{ width: `${monthlyPercent}%` }} />
+              </span>
+              <span id="monthly-target-text" className="monthly-spend-caption num block">
+                {app.money.format(spending.total)} of {app.money.format(monthlyTarget)} monthly target ·{" "}
+                {monthlyRemaining >= 0 ? `${app.money.format(monthlyRemaining)} left` : `${app.money.format(-monthlyRemaining)} over`}
+              </span>
+            </>
+          )}
         </button>
         {spending.otherCurrencyReceipts > 0 && (
           <p className="mt-2 px-1 text-label text-muted" role="note">
@@ -77,10 +91,10 @@ export function HomePage({ app, onOpenList, onOpenHistory, onOpenReceipt, onNewL
           </section>
         ) : list && summary ? (
           <section className="card active-list mt-4" aria-label="Current shopping list">
-            <p className="eyebrow active-list-label">{summary.doneCount > 0 ? "Shopping in progress" : "Shopping list"}</p>
+            <p className="eyebrow active-list-label">{list.pinned ? "Pinned list" : summary.doneCount > 0 ? "Shopping in progress" : "Shopping list"}</p>
             <h2 className="active-list-title">{list.name}</h2>
             <p className="active-list-meta">
-              {app.stores.find((store) => store.id === list.storeId)?.name ?? "No store"} · {summary.doneCount} of {summary.itemCount} in cart
+              {app.stores.find((store) => store.id === list.storeId)?.name ?? "No store"} · {summary.doneCount} of {summary.itemCount} in cart{list.pinned ? " · Pinned" : ""}
             </p>
             <span className="progress mt-3 block" role="progressbar" aria-label="Current list progress" aria-valuenow={Math.round(summary.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
               <i className="block" style={{ width: `${summary.progress * 100}%` }} />

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_list"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_list_short"
+        android:shortcutLongLabel="@string/shortcut_new_list_long">
+        <intent
+            android:action="com.johnlyn.grocery.action.NEW_LIST"
+            android:targetPackage="com.johnlyn.grocery"
+            android:targetClass="com.johnlyn.grocery.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="resume_shopping"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_resume_short"
+        android:shortcutLongLabel="@string/shortcut_resume_long">
+        <intent
+            android:action="com.johnlyn.grocery.action.RESUME_SHOPPING"
+            android:targetPackage="com.johnlyn.grocery"
+            android:targetClass="com.johnlyn.grocery.MainActivity" />
+    </shortcut>
+</shortcuts>

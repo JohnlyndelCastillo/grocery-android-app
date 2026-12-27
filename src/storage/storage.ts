@@ -1,4 +1,5 @@
 import { localDateKey } from "../domain/dates";
+import { isItemCategory } from "../domain/items";
 import { createList } from "../domain/lists";
 import type { AppStateV2, Item, Receipt, ShoppingList, Store } from "../domain/types";
 import { isCurrency } from "./currency";
@@ -26,6 +27,7 @@ type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export const emptyState = (): AppStateV2 => ({ schemaVersion: 2, lists: [], stores: [], receipts: [], activeListId: null });
 
 // Stored data can be old or hand-edited, so check the shape before the UI trusts it.
+// Phase 2 fields (unit/note/category) are optional: absent is fine, present must be sane.
 function isItem(value: unknown): value is Item {
   if (typeof value !== "object" || value === null) return false;
   const item = value as Partial<Item>;
@@ -34,7 +36,10 @@ function isItem(value: unknown): value is Item {
     typeof item.name === "string" &&
     typeof item.qty === "number" &&
     typeof item.price === "number" &&
-    typeof item.checked === "boolean"
+    typeof item.checked === "boolean" &&
+    (item.unit === undefined || typeof item.unit === "string") &&
+    (item.note === undefined || typeof item.note === "string") &&
+    (item.category === undefined || isItemCategory(item.category))
   );
 }
 
@@ -51,11 +56,21 @@ function isReceipt(value: unknown): value is Receipt {
     (r.budget === null || typeof r.budget === "number") &&
     (r.budgetScope === undefined || r.budgetScope === "day" || r.budgetScope === "trip") &&
     Array.isArray(r.lines) &&
-    r.lines.every((l) => l && typeof l.name === "string" && typeof l.qty === "number" && typeof l.price === "number") &&
+    r.lines.every(
+      (l) =>
+        l &&
+        typeof l.name === "string" &&
+        typeof l.qty === "number" &&
+        typeof l.price === "number" &&
+        (l.unit === undefined || typeof l.unit === "string") &&
+        (l.note === undefined || typeof l.note === "string") &&
+        (l.category === undefined || isItemCategory(l.category)),
+    ) &&
     optionalString(r.listId) &&
     optionalString(r.listName) &&
     optionalString(r.storeName) &&
-    optionalNumber(r.remainingBudgetAtTime)
+    optionalNumber(r.remainingBudgetAtTime) &&
+    (r.note === undefined || typeof r.note === "string")
   );
 }
 
@@ -72,6 +87,7 @@ function isShoppingList(value: unknown): value is ShoppingList {
     typeof list.updatedAt === "string" &&
     (list.lastShoppedAt === null || typeof list.lastShoppedAt === "string") &&
     (list.archivedAt === null || typeof list.archivedAt === "string") &&
+    (list.pinned === undefined || typeof list.pinned === "boolean") &&
     (list.tripBudget === undefined || list.tripBudget === null || (typeof list.tripBudget === "number" && Number.isFinite(list.tripBudget) && list.tripBudget >= 0))
   );
 }
@@ -93,8 +109,20 @@ export function isAppStateV2(value: unknown): value is AppStateV2 {
     state.stores.every(isStore) &&
     Array.isArray(state.receipts) &&
     state.receipts.every(isReceipt) &&
-    (state.activeListId === null || typeof state.activeListId === "string")
+    (state.activeListId === null || typeof state.activeListId === "string") &&
+    (state.monthlyBudgetTarget === undefined ||
+      state.monthlyBudgetTarget === null ||
+      (typeof state.monthlyBudgetTarget === "number" && Number.isFinite(state.monthlyBudgetTarget) && state.monthlyBudgetTarget >= 0))
   );
+}
+
+/**
+ * Single entry point for validating and migrating persisted app state.
+ * Schema v2 is the current format; future v3+ migrations can plug in here.
+ */
+export function migrateState(value: unknown): AppStateV2 | null {
+  if (isAppStateV2(value)) return normalizeState(value);
+  return null;
 }
 
 function normalizeState(state: AppStateV2): AppStateV2 {

@@ -111,13 +111,94 @@ describe("Home", () => {
     expect(q("#history-page")).not.toBeNull();
   });
 
+  it("offers the pinned list on Home regardless of recency", () => {
+    const pinned = makeList("Pinned weekly", [], { id: "pinned", pinned: true, updatedAt: "2026-11-01T00:00:00.000Z" });
+    const newer = makeList("Newer", [eggs], { id: "newer", updatedAt: "2026-11-22T00:00:00.000Z" });
+    const { q } = setup({ state: makeState({ lists: [newer, pinned], activeListId: "newer" }) });
+    expect(q(".active-list-title").textContent).toBe("Pinned weekly");
+    expect(q(".active-list-label").textContent).toContain("Pinned");
+  });
+
   it("repeats a trip from a receipt", () => {
     const { q, click, saved } = setup({ state: makeState({ receipts: [makeReceipt({ id: "r1", listName: "Weekly" })] }) });
     click("#home-repeat-trip");
     expect(q<HTMLDialogElement>("#repeat-trip-dialog").open).toBe(true);
     click("#repeat-receipt-r1");
+    expect(q("#repeat-trip-select")).not.toBeNull();
+    expect(q("#repeat-trip-selected-count").textContent).toContain("1 of 1 selected");
+    click("#repeat-trip-confirm");
     expect(q("#list-detail-title").textContent).toBe("Repeat of Weekly");
     expect(saved().lists[0].items[0]).toMatchObject({ name: "Rice", checked: false });
+  });
+  it("repeats only the selected lines of a trip", () => {
+    const { q, click, saved } = setup({
+      state: makeState({
+        receipts: [makeReceipt({
+          id: "r1", listName: "Weekly",
+          lines: [{ name: "Rice", qty: 2, price: 50 }, { name: "Milk", qty: 1, price: 120 }],
+        })],
+      }),
+    });
+    click("#home-repeat-trip");
+    click("#repeat-receipt-r1");
+    expect(q("#repeat-trip-selected-count").textContent).toContain("2 of 2 selected");
+    click<HTMLInputElement>("#repeat-line-r1-1");
+    expect(q("#repeat-trip-selected-count").textContent).toContain("1 of 2 selected");
+    click("#repeat-trip-confirm");
+    expect(q("#list-detail-title").textContent).toBe("Repeat of Weekly");
+    expect(saved().lists[saved().lists.length - 1].items.map((item) => item.name)).toEqual(["Rice"]);
+  });
+
+  it("merges selected receipt lines into an existing list", () => {
+    const { q, click, saved } = setup({
+      state: makeState({
+        lists: [makeList("Pantry", [eggs])],
+        activeListId: "list-1",
+        receipts: [makeReceipt({
+          id: "r1", listName: "Weekly",
+          lines: [{ name: "Rice", qty: 2, price: 50 }, { name: "Milk", qty: 1, price: 120 }],
+        })],
+      }),
+    });
+    click("#home-repeat-trip");
+    click("#repeat-receipt-r1");
+    click<HTMLInputElement>("#repeat-line-r1-1");
+    click("#repeat-mode-merge");
+    expect(q<HTMLSelectElement>("#repeat-target-list").value).toBe("list-1");
+    click("#repeat-trip-confirm");
+    expect(q("#list-detail-title").textContent).toBe("Pantry");
+    expect(saved().lists).toHaveLength(1);
+    expect(saved().lists[0].items.map((item) => item.name)).toEqual(["Eggs", "Rice"]);
+    expect(q("#notice-message").textContent).toContain("merged into");
+  });
+
+  it("searches receipts in the repeat dialog and closes on a backdrop tap", () => {
+    const { q, click, type } = setup({
+      state: makeState({
+        receipts: [
+          makeReceipt({ id: "r1", storeName: "Market", lines: [{ name: "Rice", qty: 2, price: 50 }] }),
+          makeReceipt({ id: "r2", storeName: "Bakery", lines: [{ name: "Bread", qty: 1, price: 100 }] }),
+        ],
+      }),
+    });
+    click("#home-repeat-trip");
+    const dialog = q<HTMLDialogElement>("#repeat-trip-dialog");
+    expect(dialog.open).toBe(true);
+    expect(q("#repeat-receipt-r1")).not.toBeNull();
+    expect(q("#repeat-receipt-r2")).not.toBeNull();
+
+    type("#repeat-trip-search", "bread");
+    expect(q("#repeat-receipt-r1")).toBeNull();
+    expect(q("#repeat-receipt-r2")).not.toBeNull();
+
+    type("#repeat-trip-search", "no such receipt");
+    expect(q("#repeat-trip-dialog").textContent).toContain("No receipts match your search.");
+    click("#repeat-trip-clear-search");
+    expect(q("#repeat-receipt-r1")).not.toBeNull();
+
+    // A tap on the dialog backdrop (the <dialog> itself) closes it, like other sheets.
+    act(() => { dialog.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(dialog.open).toBe(false);
   });
 });
 
@@ -190,7 +271,7 @@ describe("Lists", () => {
 
     click(".list-options");
     expect(q<HTMLDialogElement>("#list-actions-dialog").open).toBe(true);
-    click("#list-action-rename");
+    click("#list-action-edit");
     type("#list-name", "Renamed");
     submit("#list-dialog form");
     expect(q("#lists-page").textContent).toContain("Renamed");
@@ -219,6 +300,46 @@ describe("Lists", () => {
     expect(q<HTMLDialogElement>("#list-confirm-delete-dialog").open).toBe(true);
     click("#list-confirm-delete");
     expect(q("#lists-page")).not.toBeNull();
+  });
+
+  it("edits a list's name and store after creation", () => {
+    const { q, click, type, submit, saved } = setup({ state: state(), hash: "#/lists" });
+    click(".list-options"); // Market run (store: Market)
+    click("#list-action-edit");
+    expect(q("#list-dialog-title").textContent).toBe("Edit list");
+    const select = q<HTMLSelectElement>("#list-store");
+    expect(select).not.toBeNull();
+    expect(select.value).toBe("market");
+
+    type("#list-name", "Market run renamed");
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")!.set!;
+      setter.call(select, "bakery");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      // React listens for input/change onward from the root; also fire input for jsdom.
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    submit("#list-dialog form");
+
+    const edited = saved().lists.find((list) => list.id === "market-list")!;
+    expect(edited.name).toBe("Market run renamed");
+    expect(edited.storeId).toBe("bakery");
+  });
+
+  it("pins a list to the top of Lists and can unpin it again", () => {
+    const { q, qa, click, saved } = setup({ state: state(), hash: "#/lists" });
+    act(() => { qa<HTMLButtonElement>(".list-options")[2].click(); }); // Loose list
+    expect(q("#list-action-pin").textContent).toBe("Pin list");
+    click("#list-action-pin");
+    expect(saved().lists.find((list) => list.id === "loose")?.pinned).toBe(true);
+    expect(qa(".store-group")[0].getAttribute("aria-label")).toBe("Pinned lists");
+    expect(qa(".pinned-group .list-name")[0].textContent).toBe("Loose list");
+
+    act(() => { qa<HTMLButtonElement>(".list-options")[0].click(); }); // the pinned card is first now
+    expect(q("#list-action-pin").textContent).toBe("Unpin list");
+    click("#list-action-pin");
+    expect(saved().lists.find((list) => list.id === "loose")?.pinned).toBe(false);
+    expect(qa(".pinned-group")).toHaveLength(0);
   });
 
   it("manages stores: add, recolor, rename and delete", () => {
@@ -357,14 +478,20 @@ describe("List detail", () => {
     expect(q(".item-subtotal").textContent).toContain("PHP\u00a00"); // qty is still 0
   });
 
-  it("keeps typed quantity edits and uses a numeric keypad", () => {
+  it("keeps typed quantity edits and uses a decimal keypad", () => {
     const { q, type } = detail([eggs]);
     type(".qty", "3");
     expect(q<HTMLInputElement>(".qty").value).toBe("3");
     expect(q(".item-subtotal").textContent).toContain("PHP\u00a090");
-    expect(q<HTMLInputElement>(".qty").inputMode).toBe("numeric");
+    // Quantity rules match ItemEditDialog: fractional quantities are allowed.
+    expect(q<HTMLInputElement>(".qty").inputMode).toBe("decimal");
+    expect(q<HTMLInputElement>(".qty").step).toBe("any");
     expect(q<HTMLInputElement>(".price").inputMode).toBe("decimal");
     expect(q(".price").className).toContain("text-right");
+
+    type(".qty", "0.5");
+    expect(q<HTMLInputElement>(".qty").value).toBe("0.5");
+    expect(q(".item-subtotal").textContent).toContain("PHP\u00a015");
   });
 
   it("deletes immediately with the x button and offers Undo", () => {
@@ -405,6 +532,10 @@ describe("List detail", () => {
     click("#cart-tab");
     expect(q("#finish-trip").textContent).toContain("PHP\u00a0100");
     click("#finish-trip");
+    expect(q<HTMLDialogElement>("#finish-trip-dialog").open).toBe(true);
+    expect(q("#finish-trip-confirm-message").textContent).toContain("Finish trip with 1 of 2 items in cart?");
+    expect(saved().receipts).toHaveLength(0); // nothing is saved until confirmed
+    click("#finish-trip-confirm");
 
     expect(saved().receipts).toHaveLength(1);
     expect(saved().receipts[0]).toMatchObject({ total: 100, listName: "My list", lines: [{ name: "Rice", qty: 2, price: 50 }] });
@@ -420,6 +551,45 @@ describe("List detail", () => {
     expect(q("#receipt-detail").textContent).toContain("Rice");
     expect(q("#receipt-detail").textContent).not.toContain("Eggs");
     expect(q("#receipt-total").textContent).toContain("PHP\u00a0100");
+  });
+
+  it("cancelling the finish-trip confirmation keeps the cart intact", () => {
+    const { q, click, saved } = detail([{ ...rice, checked: true }, eggs]);
+    click("#cart-tab");
+    click("#finish-trip");
+    expect(q<HTMLDialogElement>("#finish-trip-dialog").open).toBe(true);
+    click("#finish-trip-cancel");
+    expect(q<HTMLDialogElement>("#finish-trip-dialog").open).toBe(false);
+    expect(saved().receipts).toHaveLength(0);
+    expect(q("#cart-tab").textContent).toContain("In cart 1");
+    expect(q("#list").textContent).toContain("Rice");
+  });
+
+  it("shows inline validation in the item editor instead of silently rejecting", () => {
+    const { q, click, type, saved } = detail([rice]);
+    click('[aria-label="Edit Rice"]');
+    const form = q("#edit-item-qty").closest("form")!;
+    const submitForm = () => act(() => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+
+    type("#edit-item-qty", "");
+    submitForm();
+    expect(q("#edit-item-qty-error").textContent).toBe("Enter a quantity.");
+    expect(q<HTMLInputElement>("#edit-item-qty").getAttribute("aria-invalid")).toBe("true");
+    expect(saved().lists[0].items[0]).toMatchObject({ qty: 2, price: 50 });
+
+    type("#edit-item-qty", "-1");
+    submitForm();
+    expect(q("#edit-item-qty-error").textContent).toBe("Enter a quantity of 0 or more.");
+
+    type("#edit-item-qty", "2");
+    type("#edit-item-price", "");
+    submitForm();
+    expect(q("#edit-item-price-error").textContent).toBe("Enter a price.");
+    expect(saved().lists[0].items[0]).toMatchObject({ qty: 2, price: 50 });
+
+    type("#edit-item-price", "12.5");
+    submitForm();
+    expect(saved().lists[0].items[0]).toMatchObject({ name: "Rice", qty: 2, price: 12.5 });
   });
 
   it("disables Finish trip while the cart is empty", () => {
@@ -473,6 +643,106 @@ describe("List detail", () => {
     expect(q(".item-details-row").outerHTML).not.toMatch(/line-through|opacity/);
   });
 
+  it("adds an item from the 2 kg Chicken shorthand", () => {
+    const { q, type, submit, saved } = detail([]);
+    type("#new-name", "2 kg Chicken");
+    submit("#add-form");
+    expect(saved().lists[0].items[0]).toMatchObject({ name: "Chicken", qty: 2, unit: "kg", checked: false });
+    expect(q(".item-meta").textContent).toContain("kg");
+  });
+
+  it("offers one-tap suggestion chips with the last paid price and unit", () => {
+    const receipt = makeReceipt({ id: "r1", storeName: "Market", lines: [{ name: "Rice", qty: 2, price: 55, unit: "kg", category: "Pantry" }] });
+    const { q, click, type, saved } = detail([], { receipts: [receipt] });
+    type("#new-name", "ric");
+    const chip = q("#suggestion-rice");
+    expect(chip.textContent).toContain("Rice");
+    expect(chip.textContent).toContain("kg");
+    expect(chip.textContent).toContain("55");
+    click("#suggestion-rice");
+    expect(saved().lists[0].items).toEqual([expect.objectContaining({ name: "Rice", qty: 1, price: 55, unit: "kg", category: "Pantry" })]);
+  });
+
+  it("prompts to increase quantity instead of silently duplicating an item", () => {
+    const { q, click, type, submit, saved } = detail([rice]);
+    type("#new-name", "rice");
+    submit("#add-form");
+    expect(q("#duplicate-prompt").textContent).toContain("already on your list");
+    expect(saved().lists[0].items).toHaveLength(1);
+    click("#increase-duplicate");
+    expect(saved().lists[0].items).toHaveLength(1);
+    expect(saved().lists[0].items[0].qty).toBe(3);
+
+    type("#new-name", "Rice");
+    submit("#add-form");
+    click("#add-duplicate-anyway");
+    expect(saved().lists[0].items).toHaveLength(2);
+  });
+
+  it("edits unit, note and category in the item editor and moves the item", () => {
+    const { q, click, type, saved } = detail([rice, eggs]);
+    click('[aria-label="Edit Rice"]');
+    type("#edit-item-unit", "kg");
+    type("#edit-item-note", "ripe");
+    act(() => {
+      const select = q<HTMLSelectElement>("#edit-item-category");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")!.set!;
+      setter.call(select, "Produce");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const form = q("#edit-item-qty").closest("form")!;
+    click("#edit-item-move-down");
+    expect(saved().lists[0].items.map((item) => item.name)).toEqual(["Eggs", "Rice"]);
+    act(() => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(saved().lists[0].items[1]).toMatchObject({ name: "Rice", qty: 2, price: 50, unit: "kg", note: "ripe", category: "Produce" });
+  });
+
+  it("groups items by aisle and sorts them", () => {
+    const banana = makeItem({ id: "3", name: "Banana", price: 10, category: "Produce" });
+    const apple = makeItem({ id: "4", name: "Apple", price: 30, category: "Produce" });
+    const milk = makeItem({ id: "5", name: "Milk", price: 120, category: "Dairy" });
+    const { q, qa, click } = detail([banana, apple, milk, rice]);
+    click("#group-by-aisle");
+    expect(qa(".item-group-heading").map((heading) => heading.textContent)).toEqual(["Produce", "Dairy", "Other"]);
+    const produceNames = () => [...qa(".item-group")[0].querySelectorAll(".name")].map((el) => el.textContent);
+    expect(produceNames()).toEqual(["Banana", "Apple"]); // manual order within the aisle
+
+    act(() => {
+      const select = q<HTMLSelectElement>("#item-sort");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")!.set!;
+      setter.call(select, "name");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(produceNames()).toEqual(["Apple", "Banana"]);
+  });
+
+  it("shows planned-vs-budget alongside cart-vs-budget", () => {
+    const { q } = setup({ state: stateWith([{ ...rice, checked: true }, eggs]), budget: 100, hash: "#/lists/list-1" });
+    // Cart is exactly at budget (100), but the planned total (130) is already over.
+    expect(q("#planned-budget-status").textContent).toContain("30");
+    expect(q("#planned-budget-status").textContent).toContain("over (planned)");
+  });
+
+  it("shares the list as plain text", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const originalNavigator = window.navigator;
+    Object.defineProperty(window, "navigator", { value: { share }, configurable: true });
+    try {
+      const { q } = detail([rice, eggs]);
+      await act(async () => { q<HTMLButtonElement>("#share-list").click(); });
+      expect(share).toHaveBeenCalledTimes(1);
+      const shared = share.mock.calls[0][0] as { title?: string; text: string };
+      expect(shared.title).toBe("My list");
+      expect(shared.text).toContain("My list");
+      expect(shared.text).toContain("Rice");
+      expect(shared.text).toContain("Planned total");
+    } finally {
+      Object.defineProperty(window, "navigator", { value: originalNavigator, configurable: true });
+    }
+  });
+
   it("shows the budget row and opens the sheet from it", () => {
     const { q, click } = setup({ state: stateWith([{ ...rice, checked: true }]), budget: 500, hash: "#/lists/list-1" });
     expect(q("#budget-row").textContent).toContain("Trip budget · PHP\u00a0500");
@@ -503,6 +773,37 @@ describe("Settings and routing", () => {
     expect(q("#settings-home").textContent).toContain("About");
     expect(q("#open-receipts")).toBeNull();
     expect(q("#currency-value").textContent).toBe("PHP");
+  });
+
+  it("sets a monthly target and shows progress toward it on Home", () => {
+    const receipt = makeReceipt({ id: "today", finishedAt: new Date().toISOString(), total: 250 });
+    const { q, click, type, submit, saved } = setup({ state: makeState({ receipts: [receipt] }) });
+    click("#nav-settings");
+    click("#open-monthly-target");
+    expect(q("#settings-title").textContent).toBe("Monthly target");
+
+    type("#monthly-target-input", "-5");
+    submit("#monthly-target-form");
+    expect(q("#monthly-target-error").textContent).toContain("valid amount");
+    expect(saved().monthlyBudgetTarget).toBeUndefined();
+
+    type("#monthly-target-input", "1000");
+    submit("#monthly-target-form");
+    expect(saved().monthlyBudgetTarget).toBe(1000);
+    expect(q("#monthly-target-value").textContent).toContain("1,000");
+
+    click("#nav-home");
+    expect(q('[aria-label="Progress toward monthly spending target"]').getAttribute("aria-valuenow")).toBe("25");
+    expect(q("#monthly-target-text").textContent).toContain("250");
+    expect(q("#monthly-target-text").textContent).toContain("1,000");
+    expect(q("#monthly-target-text").textContent).toContain("750 left");
+
+    click("#nav-settings");
+    click("#open-monthly-target");
+    click("#clear-monthly-target");
+    expect(saved().monthlyBudgetTarget).toBeNull();
+    click("#nav-home");
+    expect(document.querySelector("#monthly-target-text")).toBeNull();
   });
 
   it("opens About, shows the version and links to the release", () => {
@@ -622,6 +923,128 @@ describe("History", () => {
     expect(q("#receipt-detail").textContent).toContain("2 × PHP\u00a050");
     expect(q("#receipt-budget").textContent).toContain("PHP\u00a0500");
     expect(q("#receipt-budget").textContent).toContain("PHP\u00a0250");
+  });
+
+  it("shows unit, category and note on receipt lines", () => {
+    const detailed = makeState({
+      receipts: [makeReceipt({
+        id: "r9", storeName: "Market",
+        lines: [{ name: "Milk", qty: 1, price: 120, unit: "L", category: "Dairy", note: "low fat" }],
+      })],
+    });
+    const { q, click } = setup({ state: detailed, hash: "#/history" });
+    click("#receipts-list button");
+    expect(q("#receipt-detail").textContent).toContain("L");
+    expect(q("#receipt-detail").textContent).toContain("Dairy");
+    expect(q("#receipt-detail").textContent).toContain("low fat");
+  });
+
+  it("repeats a trip directly from its receipt", () => {
+    const { q, click, saved } = setup({ state: makeState({ receipts }), hash: "#/history" });
+    click("#receipts-list button");
+    expect(q("#receipt-detail-page")).not.toBeNull();
+    click("#repeat-trip");
+    expect(q<HTMLDialogElement>("#repeat-trip-dialog").open).toBe(true);
+    expect(q("#repeat-trip-select")).not.toBeNull(); // opens preselected on this receipt
+    click("#repeat-trip-confirm");
+    expect(q("#list-detail-title").textContent).toBe("Repeat of Market");
+    const repeated = saved().lists[saved().lists.length - 1];
+    expect(repeated.items.map((item) => item.name)).toEqual(["Rice", "Milk"]);
+    expect(repeated.items.every((item) => !item.checked)).toBe(true);
+    expect(saved().receipts).toHaveLength(3); // the receipt itself is untouched
+  });
+
+  it("shows month-over-month insights, average trip, by-store breakdown and price changes", () => {
+    const nowDate = new Date();
+    const prevMonth = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 15, 12).toISOString();
+    const insightReceipts = [
+      makeReceipt({ id: "cur1", finishedAt: nowDate.toISOString(), total: 600, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "cur2", finishedAt: nowDate.toISOString(), total: 200, storeName: "Bakery", lines: [{ name: "Bread", qty: 1, price: 200 }] }),
+      makeReceipt({ id: "prev", finishedAt: prevMonth, total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const { q, qa, click } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
+    // Compact chart & delta stay visible while secondary details start collapsed.
+    expect(q("#spending-insights").textContent).toContain("+60%");
+    expect(q("#spending-insights").textContent).toContain("800"); // this month: 600 + 200
+    expect(qa(".spending-chart .chart-col")).toHaveLength(6);
+    expect(qa(".spending-chart .chart-col-current")[0].getAttribute("style")).toContain("height: 100%");
+    expect(q("#insights-details")).toBeNull();
+
+    // Tapping a previous month bar updates the readout.
+    click(".spending-chart .chart-col:nth-child(5)");
+    expect(q("#chart-selected-readout").textContent).toContain("500");
+
+    // Expanding details reveals average trip, by-store breakdown, and price changes.
+    click("#toggle-insights-details");
+    const insights = q("#spending-insights").textContent ?? "";
+    expect(insights).toContain("Average trip");
+    expect(insights).toContain("400");
+    const byStore = q("#spending-by-store").textContent ?? "";
+    expect(byStore).toContain("Market");
+    expect(byStore).toContain("600");
+    expect(byStore).toContain("Bakery");
+    const changes = q("#price-changes").textContent ?? "";
+    expect(changes).toContain("Rice");
+    expect(changes).toContain("10%");
+    expect(qa("#spending-by-store .chart-bar")).not.toHaveLength(0);
+    expect(q("#price-changes .price-delta").textContent).toContain("10%");
+  });
+
+  it("shows the last paid price on receipt lines", () => {
+    const lastPaidReceipts = [
+      makeReceipt({ id: "new", finishedAt: "2026-11-20T10:00:00.000Z", storeName: "Market", total: 55, lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "old", finishedAt: "2026-10-05T10:00:00.000Z", storeName: "Bakery", total: 50, lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const { q, click } = setup({ state: makeState({ receipts: lastPaidReceipts }), hash: "#/history" });
+    click("#receipts-list button");
+    expect(q("#receipt-detail").textContent).toContain("Last paid");
+    expect(q("#receipt-detail").textContent).toContain("price up");
+  });
+
+  it("edits receipt metadata and adds a forgotten line", () => {
+    const { q, click, type, saved } = setup({ state: makeState({ receipts }), hash: "#/history" });
+    click("#receipts-list button"); // r1: Market, Rice+Milk, total 250
+    click("#edit-receipt");
+    expect(q<HTMLDialogElement>("#edit-receipt-dialog").open).toBe(true);
+    type("#edit-receipt-store", "Corner shop");
+    type("#edit-receipt-note", "weekly note");
+    const metadataForm = q("#edit-receipt-store").closest("form")!;
+    act(() => { metadataForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(saved().receipts[0].storeName).toBe("Corner shop");
+    expect(saved().receipts[0].note).toBe("weekly note");
+    expect(q("#receipt-context").textContent).toBe("Corner shop");
+    expect(q("#receipt-note").textContent).toContain("weekly note");
+
+    click("#edit-receipt");
+    type("#add-line-name", "Eggs");
+    type("#add-line-qty", "2");
+    type("#add-line-price", "15");
+    const lineForm = q("#add-line-name").closest("form")!;
+    act(() => { lineForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(q("#receipt-edit-lines").textContent).toContain("Eggs");
+    expect(q("#receipt-edit-total").textContent).toContain("280");
+    act(() => { q<HTMLButtonElement>('[aria-label="Close edit receipt"]').click(); });
+    expect(q("#receipt-detail").textContent).toContain("Eggs");
+    expect(saved().receipts[0].lines).toHaveLength(3);
+    expect(saved().receipts[0].total).toBe(280);
+  });
+
+  it("shares a receipt as plain text via the Web Share API", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const originalNavigator = window.navigator;
+    Object.defineProperty(window, "navigator", { value: { share }, configurable: true });
+    try {
+      const { q, click } = setup({ state: makeState({ receipts }), hash: "#/history" });
+      click("#receipts-list button");
+      await act(async () => { q<HTMLButtonElement>("#share-receipt").click(); });
+      expect(share).toHaveBeenCalledTimes(1);
+      const shared = share.mock.calls[0][0] as { title?: string; text: string };
+      expect(shared.text).toContain("Market");
+      expect(shared.text).toContain("Rice");
+      expect(shared.text).toContain("250");
+    } finally {
+      Object.defineProperty(window, "navigator", { value: originalNavigator, configurable: true });
+    }
   });
 
   it("deletes a receipt only after confirming", () => {

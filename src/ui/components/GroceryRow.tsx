@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Pencil, X } from "lucide-react";
 import { lineTotal } from "../../domain/totals";
 import type { Item } from "../../domain/types";
@@ -28,7 +28,7 @@ const step = "qty-step grid h-[48px] w-[48px] shrink-0 place-items-center rounde
 
 // Keep the item name and total together, then fit both editors and the 48dp remove target on one row.
 // The editor row can still wrap at very narrow widths or increased browser zoom.
-export function GroceryRow({ item, money, pricePlaceholder, selecting, selected, swiped, compact, onSwipe, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: GroceryRowProps) {
+export const GroceryRow = memo(function GroceryRow({ item, money, pricePlaceholder, selecting, selected, swiped, compact, onSwipe, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: GroceryRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const quantityRef = useRef<HTMLInputElement>(null);
   const priceRef = useRef<HTMLInputElement>(null);
@@ -60,6 +60,9 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
     if (quantityRef.current) quantityRef.current.value = String(next);
     onQty(item.id, next);
   }
+
+  const metaParts = [item.category, item.note].filter((part): part is string => Boolean(part));
+  const qtyLabel = item.unit ? `${item.qty} ${item.unit}` : String(item.qty);
 
   return (
     <li
@@ -103,13 +106,19 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
             <span className={`name block text-item font-medium ${item.checked ? "line-through" : ""}`}>{item.name}</span>
             {compact && (
               <span className="compact-meta num block text-label text-muted">
-                {item.qty} × {money.format(item.price)}
+                {qtyLabel} × {money.format(item.price)}
+                {metaParts.length > 0 ? ` · ${metaParts.join(" · ")}` : ""}
+              </span>
+            )}
+            {!compact && (item.unit || metaParts.length > 0) && (
+              <span className="item-meta block text-label text-muted">
+                {[...(item.unit ? [item.unit] : []), ...metaParts].join(" · ")}
               </span>
             )}
           </div>
           <div className="item-subtotal shrink-0 pl-3 text-right">
             <span className="sr-only">Line total</span>
-            <span className="num block text-body font-semibold text-green">{money.format(lineTotal(item))}</span>
+            <span className="num block text-body font-semibold text-green">{money.format(lineTotal(item, money.currency))}</span>
           </div>
           {!selecting && (
             <button
@@ -140,9 +149,9 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
                 ref={quantityRef}
                 className="qty tap num w-[48px] shrink-0 text-center"
                 type="number"
-                inputMode="numeric"
+                inputMode="decimal"
                 min="0"
-                step="1"
+                step="any"
                 defaultValue={item.qty}
                 title="Quantity"
                 aria-label={`Quantity of ${item.name}`}
@@ -172,7 +181,7 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
               type="number"
               inputMode="decimal"
               min="0"
-              step="0.01"
+              step={money.fractionDigits === 0 ? "1" : "0.01"}
               defaultValue={item.price || ""}
               placeholder={pricePlaceholder}
               title={`Price per unit in ${pricePlaceholder}`}
@@ -196,4 +205,4 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
       </div>
     </li>
   );
-}
+});

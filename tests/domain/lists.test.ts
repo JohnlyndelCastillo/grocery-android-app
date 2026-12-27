@@ -14,14 +14,18 @@ import {
   groupListsByStore,
   liveLists,
   markListShopped,
+  moveListToStore,
   mostRecentList,
   recolorStore,
   renameList,
   renameStore,
   restoreList,
   setActiveList,
+  setListPinned,
   setListTripBudget,
+  setMonthlyBudgetTarget,
   storeName,
+  updateList,
   updateListItems,
 } from "../../src/domain/lists";
 import { makeItem, makeList, makeState, makeStore } from "../helpers/appState";
@@ -78,6 +82,35 @@ describe("list helpers", () => {
     expect(renameList(state, "missing", "New")).toBe(state);
   });
 
+  it("edits name and store together, bumping the timestamp", () => {
+    const market = makeStore({ id: "market", name: "Market" });
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const state = makeState({ lists: [makeList("Old", [], { storeId: "market" })], stores: [market, bakery], activeListId: "list-1" });
+    const next = updateList(state, "list-1", { name: "  New name  ", storeId: "bakery" }, now);
+    expect(next.lists[0]).toMatchObject({ name: "New name", storeId: "bakery", updatedAt: now.toISOString() });
+    expect(state.lists[0].name).toBe("Old"); // original untouched
+  });
+
+  it("moves only the store, and unassigns with null", () => {
+    const bakery = makeStore({ id: "bakery", name: "Bakery" });
+    const state = makeState({ lists: [makeList("Weekly", [], { storeId: null })], stores: [bakery] });
+    expect(moveListToStore(state, "list-1", "bakery", now).lists[0]).toMatchObject({ name: "Weekly", storeId: "bakery", updatedAt: now.toISOString() });
+    expect(moveListToStore(state, "list-1", null, now).lists[0].storeId).toBeNull();
+  });
+
+  it("rejects blank names, missing lists and empty changes without touching state", () => {
+    const state = makeState({ lists: [makeList("Old")] });
+    expect(updateList(state, "list-1", { name: "   " })).toBe(state);
+    expect(updateList(state, "list-1", {})).toBe(state);
+    expect(updateList(state, "missing", { name: "New", storeId: null })).toBe(state);
+    expect(moveListToStore(state, "missing", null)).toBe(state);
+  });
+
+  it("clears an unknown store id instead of leaving a dangling reference", () => {
+    const state = makeState({ lists: [makeList("Old", [], { storeId: "gone" })] });
+    expect(updateList(state, "list-1", { storeId: "also-gone" }, now).lists[0].storeId).toBeNull();
+  });
+
   it("updates a list's items and timestamp without touching other lists", () => {
     const other = makeList("Other", [], { id: "other" });
     const state = makeState({ lists: [makeList("Mine", []), other], activeListId: "list-1" });
@@ -85,6 +118,29 @@ describe("list helpers", () => {
     expect(next.lists[0]).toMatchObject({ items, updatedAt: now.toISOString() });
     expect(next.lists[1]).toBe(other);
     expect(updateListItems(state, "missing", items)).toBe(state);
+  });
+
+  it("pins and unpins a list, bumping its timestamp", () => {
+    const state = makeState({ lists: [makeList("Weekly")] });
+    expect(setListPinned(state, "list-1", true, now).lists[0]).toMatchObject({ pinned: true, updatedAt: now.toISOString() });
+    const pinned = setListPinned(state, "list-1", true, now);
+    expect(setListPinned(pinned, "list-1", false, now).lists[0].pinned).toBe(false);
+    expect(setListPinned(state, "missing", true)).toBe(state);
+  });
+
+  it("does not carry the pin over to a duplicate list", () => {
+    const source = makeList("Weekly", items, { pinned: true });
+    const state = makeState({ lists: [source] });
+    const result = duplicateList(state, source.id, { id: "copy", now })!;
+    expect(result.list.pinned).toBeFalsy();
+  });
+
+  it("sets and clears the monthly spending target, rejecting invalid amounts", () => {
+    const state = makeState();
+    expect(setMonthlyBudgetTarget(state, 5000).monthlyBudgetTarget).toBe(5000);
+    expect(setMonthlyBudgetTarget(setMonthlyBudgetTarget(state, 5000), null).monthlyBudgetTarget).toBeNull();
+    expect(setMonthlyBudgetTarget(state, -1)).toBe(state);
+    expect(setMonthlyBudgetTarget(state, Number.NaN)).toBe(state);
   });
 
   it("marks a list as shopped", () => {

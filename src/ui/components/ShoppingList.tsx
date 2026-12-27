@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Rows3 } from "lucide-react";
+import type { ItemCategoryGroup } from "../../domain/items";
 import type { Item } from "../../domain/types";
 import type { Tab } from "../types";
 import { GroceryRow } from "./GroceryRow";
@@ -8,6 +9,8 @@ import type { Money } from "../format";
 interface ShoppingListProps {
   allItems: Item[];
   visibleItems: Item[];
+  /** When set (Group by aisle), rows render under category headings instead of one flat list. */
+  groups?: ItemCategoryGroup[];
   checkAllItems?: Item[];
   emptyMessage?: string;
   searchActive?: boolean;
@@ -32,7 +35,7 @@ interface ShoppingListProps {
   onSwipeDelete(id: string, name: string): void;
 }
 
-export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems, emptyMessage, searchActive = false, onClearSearch, activeTab, selectedIds, selectionMode, compact, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onToggleCompact, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
+export function ShoppingList({ allItems, visibleItems, groups, checkAllItems = allItems, emptyMessage, searchActive = false, onClearSearch, activeTab, selectedIds, selectionMode, compact, money, pricePlaceholder, onCheckAll, onSelectAll, onToggleSelection, onToggleCompact, onDeleteSelected, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: ShoppingListProps) {
   const [swipedId, setSwipedId] = useState<string | null>(null);
   const checkAllRef = useRef<HTMLInputElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -43,6 +46,36 @@ export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems,
     if (checkAllRef.current) checkAllRef.current.indeterminate = checkedForAll > 0 && checkedForAll < checkAllItems.length;
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleItems.length;
   }, [checkAllItems.length, checkedForAll, selectedVisibleCount, visibleItems.length]);
+
+  const handleSwipe = useCallback((id: string, open: boolean) => {
+    setSwipedId((current) => (open ? id : current === id ? null : current));
+  }, []);
+
+  const handleEdit = useCallback((id: string) => {
+    setSwipedId(null);
+    onEdit(id);
+  }, [onEdit]);
+
+  const renderRow = (item: Item) => (
+    <GroceryRow
+      key={item.id}
+      item={item}
+      money={money}
+      pricePlaceholder={pricePlaceholder}
+      selecting={selectionMode}
+      selected={selectedIds.has(item.id)}
+      swiped={swipedId === item.id}
+      compact={compact}
+      onSwipe={handleSwipe}
+      onChecked={onChecked}
+      onSelected={onSelected}
+      onQty={onQty}
+      onPrice={onPrice}
+      onEdit={handleEdit}
+      onQuickDelete={onQuickDelete}
+      onSwipeDelete={onSwipeDelete}
+    />
+  );
 
   return (
     <section className="list-section" aria-label="Your list">
@@ -78,31 +111,20 @@ export function ShoppingList({ allItems, visibleItems, checkAllItems = allItems,
         </button>
       </div>
 
-      <ul id="list" className="item-list" hidden={visibleItems.length === 0}>
-        {visibleItems.map((item) => (
-          <GroceryRow
-            key={item.id}
-            item={item}
-            money={money}
-            pricePlaceholder={pricePlaceholder}
-            selecting={selectionMode}
-            selected={selectedIds.has(item.id)}
-            swiped={swipedId === item.id}
-            compact={compact}
-            onSwipe={(id, open) => setSwipedId((current) => (open ? id : current === id ? null : current))}
-            onChecked={onChecked}
-            onSelected={onSelected}
-            onQty={onQty}
-            onPrice={onPrice}
-            onEdit={(id) => {
-              setSwipedId(null);
-              onEdit(id);
-            }}
-            onQuickDelete={onQuickDelete}
-            onSwipeDelete={onSwipeDelete}
-          />
-        ))}
-      </ul>
+      {groups ? (
+        groups.map((group, groupIndex) => (
+          <div key={group.category} className="item-group" data-category={group.category} hidden={visibleItems.length === 0}>
+            <h3 className="item-group-heading">{group.category}</h3>
+            <ul id={groupIndex === 0 ? "list" : undefined} className="item-list" aria-label={`${group.category} items`}>
+              {group.items.map(renderRow)}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <ul id="list" className="item-list" hidden={visibleItems.length === 0}>
+          {visibleItems.map(renderRow)}
+        </ul>
+      )}
       <p id="empty-state" className="empty-state list-empty-state" hidden={visibleItems.length > 0}>
         {emptyMessage ?? (allItems.length === 0 ? "Your list is empty." : activeTab === "needed" ? "Everything is in your cart." : "No items in your cart yet.")}
         {searchActive && onClearSearch && <button className="text-link mt-2 block w-full" type="button" onClick={onClearSearch}>Clear search</button>}

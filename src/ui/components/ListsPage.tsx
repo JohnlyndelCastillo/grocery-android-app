@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ellipsis, Plus, Store } from "lucide-react";
+import { Ellipsis, Pin, Plus, Store } from "lucide-react";
 import { groupListsByStore } from "../../domain/lists";
 import { filterLists, type ListFilter } from "../../domain/search";
 import { listSummary } from "../../domain/selectors";
@@ -21,9 +21,31 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
   const [filter, setFilter] = useState<ListFilter>("all");
   const filteredLists = filterLists(app.lists, query, filter);
   const live = filteredLists.filter((list) => list.archivedAt === null);
-  const groups = groupListsByStore(live, app.stores);
+  const pinnedLists = live.filter((list) => list.pinned);
+  const groups = groupListsByStore(live.filter((list) => !list.pinned), app.stores);
   const archived = filteredLists.filter((list) => list.archivedAt !== null);
   const noMatches = app.lists.length > 0 && filteredLists.length === 0;
+
+  function renderLiveCard(list: ShoppingList) {
+    const summary = listSummary(list, app.currency);
+    return (
+      <article key={list.id} className="card list-card">
+        <button className="list-open" type="button" onClick={() => onOpenList(list.id)}>
+          <span className="list-card-top">
+            <span className="list-name truncate">{list.name}</span>
+            <span className="list-total num">{app.money.format(summary.planned)}</span>
+          </span>
+          <span className="list-meta block">{itemCountLabel(summary.itemCount)} · {lastShoppedLabel(list.lastShoppedAt)}</span>
+          <span className="progress block" role="progressbar" aria-label={`${list.name} progress`} aria-valuenow={Math.round(summary.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <i className="block" style={{ width: `${summary.progress * 100}%` }} />
+          </span>
+        </button>
+        <button className="list-options" type="button" aria-label={`Options for ${list.name}`} onClick={() => onOpenListActions(list)}>
+          <Ellipsis className="size-4" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      </article>
+    );
+  }
 
   return (
     <div id="lists-page" className="page lists-page">
@@ -55,32 +77,22 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
           </section>
         ) : (
           <>
+            {pinnedLists.length > 0 && (
+              <section className="store-group pinned-group" aria-label="Pinned lists">
+                <div className="store-label">
+                  <Pin className="size-3.5 text-green" strokeWidth={2.2} aria-hidden="true" />
+                  Pinned
+                </div>
+                {pinnedLists.map(renderLiveCard)}
+              </section>
+            )}
             {groups.map((group) => (
               <section key={group.key} className="store-group" aria-label={`${group.name} lists`}>
                 <div className="store-label">
                   <span className={`store-dot${group.color ? "" : " gray"}`} style={group.color ? { backgroundColor: group.color } : undefined} aria-hidden="true" />
                   {group.name}
                 </div>
-                {group.lists.map((list) => {
-                  const summary = listSummary(list);
-                  return (
-                    <article key={list.id} className="card list-card">
-                      <button className="list-open" type="button" onClick={() => onOpenList(list.id)}>
-                        <span className="list-card-top">
-                          <span className="list-name truncate">{list.name}</span>
-                          <span className="list-total num">{app.money.format(summary.planned)}</span>
-                        </span>
-                        <span className="list-meta block">{itemCountLabel(summary.itemCount)} · {lastShoppedLabel(list.lastShoppedAt)}</span>
-                        <span className="progress block" role="progressbar" aria-label={`${list.name} progress`} aria-valuenow={Math.round(summary.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-                          <i className="block" style={{ width: `${summary.progress * 100}%` }} />
-                        </span>
-                      </button>
-                      <button className="list-options" type="button" aria-label={`Options for ${list.name}`} onClick={() => onOpenListActions(list)}>
-                        <Ellipsis className="size-4" strokeWidth={2.5} aria-hidden="true" />
-                      </button>
-                    </article>
-                  );
-                })}
+                {group.lists.map(renderLiveCard)}
               </section>
             ))}
 
@@ -92,7 +104,7 @@ export function ListsPage({ app, onOpenList, onNewList, onManageStores, onOpenLi
                     <button className="list-open" type="button" onClick={() => onOpenListActions(list)}>
                       <span className="list-card-top">
                         <span className="list-name truncate">{list.name}</span>
-                        <span className="list-total num">{app.money.format(listSummary(list).planned)}</span>
+                        <span className="list-total num">{app.money.format(listSummary(list, app.currency).planned)}</span>
                       </span>
                       <span className="list-meta block">{itemCountLabel(list.items.length)} · Archived</span>
                     </button>

@@ -1,12 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GroceryStorage } from "../storage/storage";
 import { applyTheme, loadTheme, saveTheme, type ThemeId } from "../storage/theme";
-import type { ShoppingList, Store } from "../domain/types";
+import { buildBackupJson, parseBackupJson, receiptsToCsv, summarizeBackup, type BackupPreferences } from "../domain/backup";
+import type { AppStateV2, ShoppingList, Store } from "../domain/types";
+import { downloadTextFile } from "./download";
 import { BudgetSheet } from "./components/BudgetSheet";
 import { BottomNav } from "./components/BottomNav";
 import { DeleteDialog } from "./components/DeleteDialog";
+import { FinishTripDialog } from "./components/FinishTripDialog";
 import { HistoryPage } from "./components/HistoryPage";
 import { HomePage } from "./components/HomePage";
+import { ImportBackupDialog } from "./components/ImportBackupDialog";
 import { ItemEditDialog } from "./components/ItemEditDialog";
 import { ListActionsDialog } from "./components/ListActionsDialog";
 import { ListDetailPage } from "./components/ListDetailPage";
@@ -14,12 +18,15 @@ import { ListDialog } from "./components/ListDialog";
 import { ListsPage } from "./components/ListsPage";
 import { NoticeBanner } from "./components/NoticeBanner";
 import { ReceiptDetailPage } from "./components/ReceiptDetailPage";
-import { RepeatTripDialog } from "./components/RepeatTripDialog";
+import { ReceiptEditDialog } from "./components/ReceiptEditDialog";
+import { RepeatTripDialog, type RepeatTripSelection } from "./components/RepeatTripDialog";
 import { SettingsPage, type SettingsPageView } from "./components/SettingsPage";
 import { StoreManagerDialog } from "./components/StoreManagerDialog";
 import { UndoBanner } from "./components/UndoBanner";
+import { successTap } from "./haptics";
 import { useBackButton } from "./hooks/useBackButton";
 import { useGroceryList } from "./hooks/useGroceryList";
+import { formatReceiptAsText, shareOrCopyText } from "./share";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { parentRoute, routeHref, tabForRoute, type AppTab, type Route } from "./routes";
 
@@ -27,7 +34,7 @@ interface AppProps {
   storage: GroceryStorage;
 }
 
-type ListDialogState = { mode: "create" } | { mode: "rename"; list: ShoppingList } | null;
+type ListDialogState = { mode: "create" } | { mode: "edit"; list: ShoppingList } | null;
 
 export function App({ storage }: AppProps) {
   const { route, navigate } = useHashRoute();
@@ -39,11 +46,15 @@ export function App({ storage }: AppProps) {
   const [storesOpen, setStoresOpen] = useState(false);
   const [storeToDelete, setStoreToDelete] = useState<Store | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [repeatPreselectId, setRepeatPreselectId] = useState<string | null>(null);
   const [deleteList, setDeleteList] = useState<ShoppingList | null>(null);
   const [deleteReceiptId, setDeleteReceiptId] = useState<string | null>(null);
+  const [finishTripOpen, setFinishTripOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<SettingsPageView>("settings");
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<{ state: AppStateV2; preferences: BackupPreferences; exportedAt: string | null } | null>(null);
 
   function changeTheme(next: ThemeId) {
     setTheme(next);
@@ -53,6 +64,7 @@ export function App({ storage }: AppProps) {
 
   const selectedList = routeListId ? app.findList(routeListId) : null;
   const editingItem = selectedList?.items.find((item) => item.id === editingItemId);
+  const editingItemIndex = editingItem && selectedList ? selectedList.items.findIndex((item) => item.id === editingItem.id) : -1;
   const selectedReceipt = route.name === "receipt" ? app.receipts.find((receipt) => receipt.id === route.receiptId) ?? null : null;
   const routeKey = routeHref(route);
   const scrollPositions = useRef(new Map<string, number>());
@@ -77,6 +89,27 @@ export function App({ storage }: AppProps) {
     setEditingItemId(null);
   }, [routeListId]);
 
+  useEffect(() => {
+    if (route.name !== "receipt") setEditingReceiptId(null);
+  }, [route.name]);
+
+  // Handle Android static app shortcuts dispatched by MainActivity.
+  useEffect(() => {
+    function handleShortcut(event: Event) {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail === "new-list") {
+        navigate({ name: "lists" });
+        setListDialog({ mode: "create" });
+      } else if (detail === "resume-shopping") {
+        const active = app.activeList;
+        if (active) navigate({ name: "list", listId: active.id });
+        else navigate({ name: "lists" });
+      }
+    }
+    window.addEventListener("app-shortcut", handleShortcut);
+    return () => window.removeEventListener("app-shortcut", handleShortcut);
+  }, [app.activeList, navigate]);
+
   // Remember where each tab or detail was scrolled.
   useLayoutEffect(() => {
     const scroller = document.getElementById("screen-scroll");
@@ -89,6 +122,9 @@ export function App({ storage }: AppProps) {
   // Android Back: sheets and dialogs first, then selection, then a detail's parent, then Home.
   useBackButton(() => {
     if (editingItemId) { setEditingItemId(null); return true; }
+    if (editingReceiptId) { setEditingReceiptId(null); return true; }
+    if (importPreview) { setImportPreview(null); return true; }
+    if (finishTripOpen) { setFinishTripOpen(false); return true; }
     if (budgetOpen) { setBudgetOpen(false); return true; }
     if (listDialog) { setListDialog(null); return true; }
     if (actionsList) { setActionsList(null); return true; }
@@ -150,8 +186,59 @@ export function App({ storage }: AppProps) {
       }
       return;
     }
-    app.renameList(listDialog.list.id, name);
+    app.updateList(listDialog.list.id, name, storeId);
     setListDialog(null);
+  }
+
+  function togglePin(list: ShoppingList) {
+    const pinned = !list.pinned;
+    app.setListPinned(list.id, pinned);
+    setActionsList(null);
+    app.showNotice(pinned ? "List pinned." : "List unpinned.");
+  }
+
+  async function shareReceipt() {
+    if (!selectedReceipt) return;
+    const outcome = await shareOrCopyText(formatReceiptAsText(selectedReceipt), "Receipt");
+    if (outcome === "copied") app.showNotice("Receipt copied to clipboard.");
+    else if (outcome === "failed") app.showNotice("Could not share or copy this receipt.");
+  }
+
+  function exportBackup() {
+    const json = buildBackupJson(app.state, { currency: app.currency, theme });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const ok = downloadTextFile(`grocery-backup-${stamp}.json`, json, "application/json");
+    app.showNotice(ok ? "Backup exported." : "Could not export backup on this device.");
+  }
+
+  function importBackupFile(rawJson: string) {
+    const parsed = parseBackupJson(rawJson);
+    if (!parsed.ok) {
+      app.showNotice(parsed.error);
+      return;
+    }
+    setImportPreview({ state: parsed.state, preferences: parsed.preferences, exportedAt: parsed.exportedAt });
+  }
+
+  function confirmImport(mode: "merge" | "replace") {
+    if (!importPreview) return;
+    if (mode === "merge") app.mergeImportedState(importPreview.state);
+    else app.replaceState(importPreview.state);
+    if (importPreview.preferences.currency && mode === "replace") app.changeCurrency(importPreview.preferences.currency);
+    if (importPreview.preferences.theme && mode === "replace") changeTheme(importPreview.preferences.theme);
+    setImportPreview(null);
+    app.showNotice(mode === "merge" ? "Backup merged." : "Backup restored.");
+  }
+
+  function exportReceiptsCsv() {
+    if (app.receipts.length === 0) {
+      app.showNotice("No receipts to export yet.");
+      return;
+    }
+    const csv = receiptsToCsv(app.receipts);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const ok = downloadTextFile(`grocery-receipts-${stamp}.csv`, csv, "text/csv;charset=utf-8");
+    app.showNotice(ok ? "Receipts exported as CSV." : "Could not export receipts on this device.");
   }
 
   function duplicate(list: ShoppingList) {
@@ -185,13 +272,19 @@ export function App({ storage }: AppProps) {
     app.showNotice("List deleted. Its receipts are unchanged.");
   }
 
-  function pickRepeatReceipt(receiptId: string) {
-    const list = app.repeatReceipt(receiptId);
+  function pickRepeatReceipt(receiptId: string, selection: RepeatTripSelection) {
+    const list = app.repeatReceipt(receiptId, selection);
     setRepeatOpen(false);
+    setRepeatPreselectId(null);
     if (list) {
-      app.showNotice("Trip repeated as a new list.");
+      app.showNotice(selection.targetListId ? `Items merged into “${list.name}”.` : "Trip repeated as a new list.");
       navigate({ name: "list", listId: list.id });
     }
+  }
+
+  function openRepeatDialog(preselectReceiptId: string | null = null) {
+    setRepeatPreselectId(preselectReceiptId);
+    setRepeatOpen(true);
   }
 
   const screen =
@@ -202,7 +295,7 @@ export function App({ storage }: AppProps) {
         onOpenHistory={() => navigate({ name: "history" })}
         onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })}
         onNewList={() => setListDialog({ mode: "create" })}
-        onRepeatTrip={() => setRepeatOpen(true)}
+        onRepeatTrip={() => openRepeatDialog()}
       />
     ) : route.name === "lists" ? (
       <ListsPage
@@ -222,21 +315,36 @@ export function App({ storage }: AppProps) {
           onOpenBudget={() => setBudgetOpen(true)}
           onOpenListActions={() => setActionsList(selectedList)}
           onEditItem={setEditingItemId}
+          onRequestFinishTrip={() => setFinishTripOpen(true)}
         />
       ) : null
     ) : route.name === "history" ? (
       <HistoryPage app={app} onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })} onStartList={() => navigate({ name: "lists" })} />
     ) : route.name === "receipt" ? (
       selectedReceipt ? (
-        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} />
+        <ReceiptDetailPage
+          receipt={selectedReceipt}
+          receipts={app.receipts}
+          onBack={() => navigate({ name: "history" })}
+          onDelete={() => setDeleteReceiptId(selectedReceipt.id)}
+          onRepeatTrip={() => openRepeatDialog(selectedReceipt.id)}
+          onEdit={() => setEditingReceiptId(selectedReceipt.id)}
+          onShare={() => void shareReceipt()}
+        />
       ) : null
     ) : (
       <SettingsPage
         currency={app.currency}
         theme={theme}
         view={settingsView}
+        monthlyBudgetTarget={app.monthlyBudgetTarget}
+        receiptCount={app.receipts.length}
         onCurrencyChange={app.changeCurrency}
         onThemeChange={changeTheme}
+        onMonthlyTargetChange={app.saveMonthlyBudgetTarget}
+        onExportBackup={exportBackup}
+        onImportBackupFile={importBackupFile}
+        onExportReceiptsCsv={exportReceiptsCsv}
         onViewChange={setSettingsView}
       />
     );
@@ -253,6 +361,9 @@ export function App({ storage }: AppProps) {
           key={editingItem.id}
           item={editingItem}
           currency={app.currencyLabel}
+          canMoveUp={editingItemIndex > 0}
+          canMoveDown={selectedList !== null && editingItemIndex >= 0 && editingItemIndex < selectedList.items.length - 1}
+          onMove={(delta) => app.moveItem(editingItem.id, delta)}
           onClose={() => setEditingItemId(null)}
           onSave={(changes) => {
             app.editItem(editingItem.id, changes);
@@ -277,23 +388,59 @@ export function App({ storage }: AppProps) {
 
       <ListDialog
         open={listDialog !== null}
-        title={listDialog?.mode === "rename" ? "Rename list" : "New list"}
-        initialName={listDialog?.mode === "rename" ? listDialog.list.name : ""}
+        title={listDialog?.mode === "edit" ? "Edit list" : "New list"}
+        initialName={listDialog?.mode === "edit" ? listDialog.list.name : ""}
         stores={app.stores}
-        initialStoreId={listDialog?.mode === "rename" ? listDialog.list.storeId : null}
-        submitLabel={listDialog?.mode === "rename" ? "Save" : "Create list"}
-        showStore={listDialog?.mode !== "rename"}
+        initialStoreId={listDialog?.mode === "edit" ? listDialog.list.storeId : null}
+        submitLabel={listDialog?.mode === "edit" ? "Save" : "Create list"}
         onCancel={() => setListDialog(null)}
         onSubmit={submitListDialog}
       />
+
+      <FinishTripDialog
+        open={finishTripOpen}
+        message={(() => {
+          const done = selectedList?.items.filter((item) => item.checked).length ?? 0;
+          const total = selectedList?.items.length ?? 0;
+          const noun = total === 1 ? "item" : "items";
+          const remaining = total - done;
+          return `Finish trip with ${done} of ${total} ${noun} in cart? A receipt for ${app.cartText} will be saved in History.${
+            remaining > 0 ? " Items not in your cart stay on the list." : " Your cart will be reset for the next trip."
+          }`;
+        })()}
+        onCancel={() => setFinishTripOpen(false)}
+        onConfirm={() => {
+          setFinishTripOpen(false);
+          app.finishTrip();
+          void successTap();
+        }}
+      />
+
+      {selectedReceipt && editingReceiptId === selectedReceipt.id && (
+        <ReceiptEditDialog
+          key={selectedReceipt.id}
+          receipt={selectedReceipt}
+          onClose={() => setEditingReceiptId(null)}
+          onSaveMetadata={(changes) => {
+            app.updateReceipt(selectedReceipt.id, changes);
+            setEditingReceiptId(null);
+            app.showNotice("Receipt updated.");
+          }}
+          onAddLine={(line) => {
+            app.addReceiptLine(selectedReceipt.id, line);
+            app.showNotice("Line added to receipt.");
+          }}
+        />
+      )}
 
       <ListActionsDialog
         open={actionsList !== null}
         list={actionsList}
         onClose={() => setActionsList(null)}
-        onRename={() => {
+        onTogglePin={() => { if (actionsList) togglePin(actionsList); }}
+        onEdit={() => {
           if (!actionsList) return;
-          setListDialog({ mode: "rename", list: actionsList });
+          setListDialog({ mode: "edit", list: actionsList });
           setActionsList(null);
         }}
         onDuplicate={() => { if (actionsList) duplicate(actionsList); }}
@@ -318,7 +465,18 @@ export function App({ storage }: AppProps) {
         onDelete={requestStoreDelete}
       />
 
-      <RepeatTripDialog open={repeatOpen} receipts={app.receipts} onClose={() => setRepeatOpen(false)} onPick={pickRepeatReceipt} />
+      <RepeatTripDialog
+        open={repeatOpen}
+        receipts={app.receipts}
+        lists={app.lists.filter((list) => list.archivedAt === null)}
+        activeListId={app.state.activeListId}
+        initialReceiptId={repeatPreselectId}
+        onClose={() => {
+          setRepeatOpen(false);
+          setRepeatPreselectId(null);
+        }}
+        onPick={pickRepeatReceipt}
+      />
 
       <DeleteDialog
         open={app.pendingDelete !== null}
@@ -361,6 +519,16 @@ export function App({ storage }: AppProps) {
         })() : ""}
         onCancel={cancelStoreDelete}
         onConfirm={confirmStoreDelete}
+      />
+
+      <ImportBackupDialog
+        open={importPreview !== null}
+        summary={importPreview ? summarizeBackup(app.state, importPreview.state, importPreview.preferences) : null}
+        preferences={importPreview?.preferences ?? {}}
+        exportedAt={importPreview?.exportedAt ?? null}
+        onCancel={() => setImportPreview(null)}
+        onMerge={() => confirmImport("merge")}
+        onReplace={() => confirmImport("replace")}
       />
 
       <NoticeBanner
