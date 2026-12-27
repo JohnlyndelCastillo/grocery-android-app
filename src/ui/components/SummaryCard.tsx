@@ -6,16 +6,26 @@ interface SummaryCardProps {
   plannedTotal: string;
   /** Budget for the current shopping trip, or null when none is set. */
   tripBudget: number | null;
+  /** Cart-vs-budget status. */
   status: BudgetStatus;
+  /** Planned-total-vs-budget status, so overspending is visible before anything reaches the cart. */
+  plannedStatus: BudgetStatus;
   money: Money;
   onOpenBudget(): void;
 }
 
 // The list's outlined totals card, followed by quiet budget chips. The whole budget row opens the sheet.
-export function SummaryCard({ cartTotal, plannedTotal, tripBudget, status, money, onOpenBudget }: SummaryCardProps) {
+export function SummaryCard({ cartTotal, plannedTotal, tripBudget, status, plannedStatus, money, onOpenBudget }: SummaryCardProps) {
   const over = status.state === "over";
   const remaining =
     tripBudget === null ? "Set budget" : over ? `${money.format(status.amount)} over` : `${money.format(status.amount)} left`;
+  const plannedOver = plannedStatus.state === "over";
+  const plannedText =
+    tripBudget === null
+      ? "Planned vs budget: no budget set"
+      : plannedStatus.state === "exact"
+        ? "Planned vs budget: right at budget"
+        : `${money.format(plannedStatus.amount)} ${plannedOver ? "over" : "left"} (planned)`;
 
   return (
     <section id="list-summary" className="summary-card" aria-label="List totals">
@@ -40,6 +50,9 @@ export function SummaryCard({ cartTotal, plannedTotal, tripBudget, status, money
         <span id="budget-chip" className="budget-chip">Trip budget · <strong className="num font-medium">{tripBudget === null ? "Not set" : money.format(tripBudget)}</strong></span>
         <span id="budget-status" className={`remaining-chip ml-auto ${tripBudget === null ? "is-quiet" : over ? "is-over" : ""}`}>{remaining}</span>
       </button>
+      <p id="planned-budget-status" className={`planned-budget-row num ${plannedOver ? "is-over" : ""}`} aria-label={`Planned total against this trip's budget: ${plannedText}`}>
+        {plannedText}
+      </p>
     </section>
   );
 }

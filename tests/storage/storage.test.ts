@@ -38,6 +38,37 @@ describe("localStorage adapter: app state", () => {
     expect(s.loadState()).toEqual(state);
   });
 
+  it("round-trips Phase 2 item fields (unit, note, category) on items and receipt lines", () => {
+    const s = createLocalStorageAdapter();
+    const state = makeState({
+      lists: [makeList("Groceries", [makeItem({ id: "i1", name: "Milk", qty: 1, price: 120, unit: "L", note: "low fat", category: "Dairy" })])],
+      receipts: [makeReceipt({ id: "r1", lines: [{ name: "Milk", qty: 1, price: 120, unit: "L", note: "low fat", category: "Dairy" }] })],
+      activeListId: "list-1",
+    });
+    s.saveState(state);
+    expect(s.loadState()).toEqual(state);
+  });
+
+  it("rejects records with an unknown category or non-string unit instead of trusting them", () => {
+    const badCategoryItem = makeItem({ id: "i1" });
+    (badCategoryItem as { category: string }).category = "Cars";
+    const badCategory = makeState({
+      lists: [makeList("Groceries", [badCategoryItem])],
+      activeListId: "list-1",
+    });
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(badCategory));
+    expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
+
+    const badUnitItem = makeItem({ id: "i1" });
+    (badUnitItem as unknown as { unit: number }).unit = 5;
+    const badUnit = makeState({
+      lists: [makeList("Groceries", [badUnitItem])],
+      activeListId: "list-1",
+    });
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(badUnit));
+    expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
+  });
+
   it("starts a fresh install with an empty state and no auto-created list", () => {
     const s = createLocalStorageAdapter();
     const state = s.loadState();

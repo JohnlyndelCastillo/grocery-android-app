@@ -23,8 +23,18 @@ import {
   updateList as updateListInState,
   updateListItems,
 } from "../../domain/lists";
-import { addItem, removeItems, setAllChecked, updateItem } from "../../domain/items";
-import { addReceipt, buildReceipt, itemsFromReceipt, removeReceipt } from "../../domain/receipts";
+import {
+  addItem,
+  findItemByName,
+  isItemCategory,
+  moveItem as moveItemInList,
+  removeItems,
+  setAllChecked,
+  updateItem,
+  type CreateItemOptions,
+} from "../../domain/items";
+import { addReceipt, buildReceipt, itemsFromReceipt, itemsFromReceiptLines, removeReceipt } from "../../domain/receipts";
+import { buildItemSuggestions, type ItemSuggestion } from "../../domain/suggestions";
 import { spentToday } from "../../domain/selectors";
 import { cartTotal, checkedCount, plannedTotal, roundForCurrency } from "../../domain/totals";
 import type { AppStateV2, CurrencyCode, Item, ShoppingList, Store } from "../../domain/types";
@@ -36,6 +46,14 @@ import type { Tab, UndoAction } from "../types";
 const UNDO_MS = 6000;
 const NOTICE_MS = 4000;
 const countLabel = (n: number): string => `${n} ${n === 1 ? "item" : "items"}`;
+
+/** How to repeat a past trip: a subset of its lines, into a new list or merged into an existing one. */
+export interface RepeatReceiptOptions {
+  /** Receipt line indexes to include. Omitted means every line. */
+  lineIndexes?: readonly number[];
+  /** Existing list to merge into. Omitted/null creates a new "Repeat of ..." list. */
+  targetListId?: string | null;
+}
 
 /** A delete the user has asked for but not yet confirmed. */
 export interface PendingDelete {
@@ -131,8 +149,15 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
   // ---- derived values ----
   const money = useMemo(() => makeMoney(currency), [currency]);
   const cartAmount = cartTotal(items, currency);
+  const plannedAmount = plannedTotal(items, currency);
   const spent = spentToday(state, currency);
   const status = budgetStatus(cartAmount, tripBudget, currency);
+  const plannedStatus = budgetStatus(plannedAmount, tripBudget, currency);
+  const itemSuggestions = useMemo<ItemSuggestion[]>(
+    // A generous limit: AddItemForm does its own query filtering/ranking over the full index.
+    () => buildItemSuggestions(state, { currency, limit: 1000 }),
+    [state, currency],
+  );
   const visibleItems = items.filter((item) => (activeTab === "needed" ? !item.checked : item.checked));
   const activeStoreName = storeName(state.stores, activeList?.storeId ?? null);
 
@@ -178,21 +203,31 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     return copy;
   }
 
-  function repeatReceipt(receiptId: string): ShoppingList | null {
-    let created: ShoppingList | null = null;
+  function repeatReceipt(receiptId: string, options: RepeatReceiptOptions = {}): ShoppingList | null {
+    let result: ShoppingList | null = null;
     commitState((current) => {
       const receipt = current.receipts.find((entry) => entry.id === receiptId);
       if (!receipt) return current;
+      const repeatedItems = options.lineIndexes
+        ? itemsFromReceiptLines(receipt, options.lineIndexes)
+        : itemsFromReceipt(receipt);
+      if (repeatedItems.length === 0) return current;
+      if (options.targetListId) {
+        const target = findList(current.lists, options.targetListId);
+        if (!target) return current;
+        result = { ...target, items: [...target.items, ...repeatedItems] };
+        return updateListItems(current, target.id, result.items);
+      }
       const matchedStore = receipt.storeName
         ? current.stores.find((store) => store.name.toLocaleLowerCase() === receipt.storeName?.toLocaleLowerCase())
         : undefined;
-      created = createList(`Repeat of ${receipt.listName ?? receipt.storeName ?? "trip"}`, {
+      result = createList(`Repeat of ${receipt.listName ?? receipt.storeName ?? "trip"}`, {
         storeId: matchedStore?.id ?? null,
-        items: itemsFromReceipt(receipt),
+        items: repeatedItems,
       });
-      return addListToState(current, created);
+      return addListToState(current, result);
     });
-    return created;
+    return result;
   }
 
   return {
@@ -217,9 +252,12 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     budgetStatus: status,
     spentToday: spent,
     cartAmount,
+    plannedAmount,
+    plannedBudgetStatus: plannedStatus,
+    itemSuggestions,
     overBudget: status.state === "over",
     cartText: money.format(cartAmount),
-    plannedText: money.format(plannedTotal(items, currency)),
+    plannedText: money.format(plannedAmount),
     selectionMode,
     selectedIds,
     pendingDelete,
@@ -229,17 +267,26 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
 
     // items — every transform runs inside commitState against the latest items,
     // so batched actions in one event cannot resurrect a stale snapshot.
-    addItem: (name: string) => commitItems((currentItems) => addItem(currentItems, name)),
+    addItem: (name: string, options: Omit<CreateItemOptions, "checked"> = {}) =>
+      commitItems((currentItems) => addItem(currentItems, name, options)),
+    findItemByName: (name: string): Item | null => {
+      const list = activeListIn(stateRef.current);
+      return list ? findItemByName(list.items, name) : null;
+    },
+    moveItem: (id: string, delta: -1 | 1) => commitItems((currentItems) => moveItemInList(currentItems, id, delta)),
     setChecked(id: string, checked: boolean): void {
       commitItems((currentItems) => updateItem(currentItems, id, { checked }));
       changeSelection(id, false); // a checked item leaves this tab, so it must not stay selected
     },
     setQty: (id: string, qty: number) => commitItems((currentItems) => updateItem(currentItems, id, { qty })),
     setPrice: (id: string, price: number) => commitItems((currentItems) => updateItem(currentItems, id, { price })),
-    editItem(id: string, changes: Pick<Item, "name" | "qty" | "price">): void {
+    editItem(id: string, changes: Pick<Item, "name" | "qty" | "price" | "unit" | "note" | "category">): void {
       const name = changes.name.trim();
       if (!name || !Number.isFinite(changes.qty) || changes.qty < 0 || !Number.isFinite(changes.price) || changes.price < 0) return;
-      commitItems((currentItems) => updateItem(currentItems, id, { ...changes, name }));
+      const unit = changes.unit?.trim() ? changes.unit.trim() : undefined;
+      const note = changes.note?.trim() ? changes.note.trim() : undefined;
+      const category = isItemCategory(changes.category) ? changes.category : undefined;
+      commitItems((currentItems) => updateItem(currentItems, id, { name, qty: changes.qty, price: changes.price, unit, note, category }));
     },
     checkAll(checked: boolean, onlyIds?: string[]): void {
       if (!onlyIds) {

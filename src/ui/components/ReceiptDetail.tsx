@@ -41,7 +41,11 @@ export function ReceiptDetail({ receipt, onDelete, onRepeat }: ReceiptDetailProp
           <li key={index} className="receipt-line">
             <span className="min-w-0">
               <span className="block text-[0.9375rem] font-medium [overflow-wrap:anywhere]">{line.name}</span>
-              <span className="num block text-label text-muted">{line.qty} × {money.format(line.price)}</span>
+              <span className="num block text-label text-muted">
+                {line.qty}{line.unit ? ` ${line.unit}` : ""} × {money.format(line.price)}
+                {line.category ? ` · ${line.category}` : ""}
+                {line.note ? ` · ${line.note}` : ""}
+              </span>
             </span>
             <span className="num shrink-0 whitespace-nowrap pt-0.5 text-body font-medium">{money.format(lineTotal({ ...line, id: "", checked: true }, receipt.currency))}</span>
           </li>

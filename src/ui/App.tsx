@@ -15,7 +15,7 @@ import { ListDialog } from "./components/ListDialog";
 import { ListsPage } from "./components/ListsPage";
 import { NoticeBanner } from "./components/NoticeBanner";
 import { ReceiptDetailPage } from "./components/ReceiptDetailPage";
-import { RepeatTripDialog } from "./components/RepeatTripDialog";
+import { RepeatTripDialog, type RepeatTripSelection } from "./components/RepeatTripDialog";
 import { SettingsPage, type SettingsPageView } from "./components/SettingsPage";
 import { StoreManagerDialog } from "./components/StoreManagerDialog";
 import { UndoBanner } from "./components/UndoBanner";
@@ -41,6 +41,7 @@ export function App({ storage }: AppProps) {
   const [storesOpen, setStoresOpen] = useState(false);
   const [storeToDelete, setStoreToDelete] = useState<Store | null>(null);
   const [repeatOpen, setRepeatOpen] = useState(false);
+  const [repeatPreselectId, setRepeatPreselectId] = useState<string | null>(null);
   const [deleteList, setDeleteList] = useState<ShoppingList | null>(null);
   const [deleteReceiptId, setDeleteReceiptId] = useState<string | null>(null);
   const [finishTripOpen, setFinishTripOpen] = useState(false);
@@ -56,6 +57,7 @@ export function App({ storage }: AppProps) {
 
   const selectedList = routeListId ? app.findList(routeListId) : null;
   const editingItem = selectedList?.items.find((item) => item.id === editingItemId);
+  const editingItemIndex = editingItem && selectedList ? selectedList.items.findIndex((item) => item.id === editingItem.id) : -1;
   const selectedReceipt = route.name === "receipt" ? app.receipts.find((receipt) => receipt.id === route.receiptId) ?? null : null;
   const routeKey = routeHref(route);
   const scrollPositions = useRef(new Map<string, number>());
@@ -189,13 +191,19 @@ export function App({ storage }: AppProps) {
     app.showNotice("List deleted. Its receipts are unchanged.");
   }
 
-  function pickRepeatReceipt(receiptId: string) {
-    const list = app.repeatReceipt(receiptId);
+  function pickRepeatReceipt(receiptId: string, selection: RepeatTripSelection) {
+    const list = app.repeatReceipt(receiptId, selection);
     setRepeatOpen(false);
+    setRepeatPreselectId(null);
     if (list) {
-      app.showNotice("Trip repeated as a new list.");
+      app.showNotice(selection.targetListId ? `Items merged into “${list.name}”.` : "Trip repeated as a new list.");
       navigate({ name: "list", listId: list.id });
     }
+  }
+
+  function openRepeatDialog(preselectReceiptId: string | null = null) {
+    setRepeatPreselectId(preselectReceiptId);
+    setRepeatOpen(true);
   }
 
   const screen =
@@ -206,7 +214,7 @@ export function App({ storage }: AppProps) {
         onOpenHistory={() => navigate({ name: "history" })}
         onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })}
         onNewList={() => setListDialog({ mode: "create" })}
-        onRepeatTrip={() => setRepeatOpen(true)}
+        onRepeatTrip={() => openRepeatDialog()}
       />
     ) : route.name === "lists" ? (
       <ListsPage
@@ -233,7 +241,7 @@ export function App({ storage }: AppProps) {
       <HistoryPage app={app} onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })} onStartList={() => navigate({ name: "lists" })} />
     ) : route.name === "receipt" ? (
       selectedReceipt ? (
-        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} onRepeatTrip={() => pickRepeatReceipt(selectedReceipt.id)} />
+        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} onRepeatTrip={() => openRepeatDialog(selectedReceipt.id)} />
       ) : null
     ) : (
       <SettingsPage
@@ -258,6 +266,9 @@ export function App({ storage }: AppProps) {
           key={editingItem.id}
           item={editingItem}
           currency={app.currencyLabel}
+          canMoveUp={editingItemIndex > 0}
+          canMoveDown={selectedList !== null && editingItemIndex >= 0 && editingItemIndex < selectedList.items.length - 1}
+          onMove={(delta) => app.moveItem(editingItem.id, delta)}
           onClose={() => setEditingItemId(null)}
           onSave={(changes) => {
             app.editItem(editingItem.id, changes);
@@ -341,7 +352,18 @@ export function App({ storage }: AppProps) {
         onDelete={requestStoreDelete}
       />
 
-      <RepeatTripDialog open={repeatOpen} receipts={app.receipts} onClose={() => setRepeatOpen(false)} onPick={pickRepeatReceipt} />
+      <RepeatTripDialog
+        open={repeatOpen}
+        receipts={app.receipts}
+        lists={app.lists.filter((list) => list.archivedAt === null)}
+        activeListId={app.state.activeListId}
+        initialReceiptId={repeatPreselectId}
+        onClose={() => {
+          setRepeatOpen(false);
+          setRepeatPreselectId(null);
+        }}
+        onPick={pickRepeatReceipt}
+      />
 
       <DeleteDialog
         open={app.pendingDelete !== null}

@@ -1,10 +1,16 @@
+export type ItemCategory = "Produce" | "Dairy" | "Meat" | "Pantry" | "Frozen" | "Household" | "Other";
+
 // The shape of one grocery item. TypeScript checks every use of it.
+// `unit`, `note`, and `category` are optional so items saved before Phase 2 keep loading unchanged.
 export interface Item {
   id: string;
   name: string;
   qty: number;
   price: number; // price per unit
   checked: boolean; // true = already in the cart
+  unit?: string; // e.g. "kg", "pcs", "pack"
+  note?: string; // e.g. "low sodium", "ripe"
+  category?: ItemCategory; // aisle grouping; omitted means uncategorized
 }
 
 export type CurrencyCode = "PHP" | "VND" | "USD";
@@ -14,6 +20,9 @@ export interface ReceiptLine {
   name: string;
   qty: number;
   price: number; // price per unit
+  unit?: string;
+  note?: string;
+  category?: ItemCategory;
 }
 
 // A saved snapshot of a finished trip. It copies the data instead of pointing at
