@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Pencil, X } from "lucide-react";
 import { lineTotal } from "../../domain/totals";
 import type { Item } from "../../domain/types";
@@ -28,7 +28,7 @@ const step = "qty-step grid h-[48px] w-[48px] shrink-0 place-items-center rounde
 
 // Keep the item name and total together, then fit both editors and the 48dp remove target on one row.
 // The editor row can still wrap at very narrow widths or increased browser zoom.
-export function GroceryRow({ item, money, pricePlaceholder, selecting, selected, swiped, compact, onSwipe, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: GroceryRowProps) {
+export const GroceryRow = memo(function GroceryRow({ item, money, pricePlaceholder, selecting, selected, swiped, compact, onSwipe, onChecked, onSelected, onQty, onPrice, onEdit, onQuickDelete, onSwipeDelete }: GroceryRowProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const quantityRef = useRef<HTMLInputElement>(null);
   const priceRef = useRef<HTMLInputElement>(null);
@@ -205,4 +205,4 @@ export function GroceryRow({ item, money, pricePlaceholder, selecting, selected,
       </div>
     </li>
   );
-}
+});

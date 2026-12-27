@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Rows3 } from "lucide-react";
 import type { ItemCategoryGroup } from "../../domain/items";
 import type { Item } from "../../domain/types";
@@ -47,6 +47,15 @@ export function ShoppingList({ allItems, visibleItems, groups, checkAllItems = a
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleItems.length;
   }, [checkAllItems.length, checkedForAll, selectedVisibleCount, visibleItems.length]);
 
+  const handleSwipe = useCallback((id: string, open: boolean) => {
+    setSwipedId((current) => (open ? id : current === id ? null : current));
+  }, []);
+
+  const handleEdit = useCallback((id: string) => {
+    setSwipedId(null);
+    onEdit(id);
+  }, [onEdit]);
+
   const renderRow = (item: Item) => (
     <GroceryRow
       key={item.id}
@@ -57,15 +66,12 @@ export function ShoppingList({ allItems, visibleItems, groups, checkAllItems = a
       selected={selectedIds.has(item.id)}
       swiped={swipedId === item.id}
       compact={compact}
-      onSwipe={(id, open) => setSwipedId((current) => (open ? id : current === id ? null : current))}
+      onSwipe={handleSwipe}
       onChecked={onChecked}
       onSelected={onSelected}
       onQty={onQty}
       onPrice={onPrice}
-      onEdit={(id) => {
-        setSwipedId(null);
-        onEdit(id);
-      }}
+      onEdit={handleEdit}
       onQuickDelete={onQuickDelete}
       onSwipeDelete={onSwipeDelete}
     />
