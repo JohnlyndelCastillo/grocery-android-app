@@ -962,9 +962,21 @@ describe("History", () => {
       makeReceipt({ id: "cur2", finishedAt: nowDate.toISOString(), total: 200, storeName: "Bakery", lines: [{ name: "Bread", qty: 1, price: 200 }] }),
       makeReceipt({ id: "prev", finishedAt: prevMonth, total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
     ];
-    const { q, qa } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
+    const { q, qa, click } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
+    // Compact chart & delta stay visible while secondary details start collapsed.
+    expect(q("#spending-insights").textContent).toContain("+60%");
+    expect(q("#spending-insights").textContent).toContain("800"); // this month: 600 + 200
+    expect(qa(".spending-chart .chart-col")).toHaveLength(6);
+    expect(qa(".spending-chart .chart-col-current")[0].getAttribute("style")).toContain("height: 100%");
+    expect(q("#insights-details")).toBeNull();
+
+    // Tapping a previous month bar updates the readout.
+    click(".spending-chart .chart-col:nth-child(5)");
+    expect(q("#chart-selected-readout").textContent).toContain("500");
+
+    // Expanding details reveals average trip, by-store breakdown, and price changes.
+    click("#toggle-insights-details");
     const insights = q("#spending-insights").textContent ?? "";
-    expect(insights).toContain("+60%");
     expect(insights).toContain("Average trip");
     expect(insights).toContain("400");
     const byStore = q("#spending-by-store").textContent ?? "";
@@ -974,10 +986,6 @@ describe("History", () => {
     const changes = q("#price-changes").textContent ?? "";
     expect(changes).toContain("Rice");
     expect(changes).toContain("10%");
-    // Visualizations: six-month column chart, by-store bars, and a price-delta pill.
-    expect(qa(".spending-chart .chart-col")).toHaveLength(6);
-    expect(qa(".spending-chart .chart-col-current")[0].getAttribute("style")).toContain("height: 100%");
-    expect(q("#spending-insights").textContent).toContain("800"); // this month: 600 + 200
     expect(qa("#spending-by-store .chart-bar")).not.toHaveLength(0);
     expect(q("#price-changes .price-delta").textContent).toContain("10%");
   });
