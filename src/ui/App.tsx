@@ -15,6 +15,7 @@ import { ListDialog } from "./components/ListDialog";
 import { ListsPage } from "./components/ListsPage";
 import { NoticeBanner } from "./components/NoticeBanner";
 import { ReceiptDetailPage } from "./components/ReceiptDetailPage";
+import { ReceiptEditDialog } from "./components/ReceiptEditDialog";
 import { RepeatTripDialog, type RepeatTripSelection } from "./components/RepeatTripDialog";
 import { SettingsPage, type SettingsPageView } from "./components/SettingsPage";
 import { StoreManagerDialog } from "./components/StoreManagerDialog";
@@ -22,6 +23,7 @@ import { UndoBanner } from "./components/UndoBanner";
 import { successTap } from "./haptics";
 import { useBackButton } from "./hooks/useBackButton";
 import { useGroceryList } from "./hooks/useGroceryList";
+import { formatReceiptAsText, shareOrCopyText } from "./share";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { parentRoute, routeHref, tabForRoute, type AppTab, type Route } from "./routes";
 
@@ -48,6 +50,7 @@ export function App({ storage }: AppProps) {
   const [settingsView, setSettingsView] = useState<SettingsPageView>("settings");
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
 
   function changeTheme(next: ThemeId) {
     setTheme(next);
@@ -82,6 +85,10 @@ export function App({ storage }: AppProps) {
     setEditingItemId(null);
   }, [routeListId]);
 
+  useEffect(() => {
+    if (route.name !== "receipt") setEditingReceiptId(null);
+  }, [route.name]);
+
   // Remember where each tab or detail was scrolled.
   useLayoutEffect(() => {
     const scroller = document.getElementById("screen-scroll");
@@ -94,6 +101,7 @@ export function App({ storage }: AppProps) {
   // Android Back: sheets and dialogs first, then selection, then a detail's parent, then Home.
   useBackButton(() => {
     if (editingItemId) { setEditingItemId(null); return true; }
+    if (editingReceiptId) { setEditingReceiptId(null); return true; }
     if (finishTripOpen) { setFinishTripOpen(false); return true; }
     if (budgetOpen) { setBudgetOpen(false); return true; }
     if (listDialog) { setListDialog(null); return true; }
@@ -158,6 +166,20 @@ export function App({ storage }: AppProps) {
     }
     app.updateList(listDialog.list.id, name, storeId);
     setListDialog(null);
+  }
+
+  function togglePin(list: ShoppingList) {
+    const pinned = !list.pinned;
+    app.setListPinned(list.id, pinned);
+    setActionsList(null);
+    app.showNotice(pinned ? "List pinned." : "List unpinned.");
+  }
+
+  async function shareReceipt() {
+    if (!selectedReceipt) return;
+    const outcome = await shareOrCopyText(formatReceiptAsText(selectedReceipt), "Receipt");
+    if (outcome === "copied") app.showNotice("Receipt copied to clipboard.");
+    else if (outcome === "failed") app.showNotice("Could not share or copy this receipt.");
   }
 
   function duplicate(list: ShoppingList) {
@@ -241,15 +263,25 @@ export function App({ storage }: AppProps) {
       <HistoryPage app={app} onOpenReceipt={(receiptId) => navigate({ name: "receipt", receiptId })} onStartList={() => navigate({ name: "lists" })} />
     ) : route.name === "receipt" ? (
       selectedReceipt ? (
-        <ReceiptDetailPage receipt={selectedReceipt} onBack={() => navigate({ name: "history" })} onDelete={() => setDeleteReceiptId(selectedReceipt.id)} onRepeatTrip={() => openRepeatDialog(selectedReceipt.id)} />
+        <ReceiptDetailPage
+          receipt={selectedReceipt}
+          receipts={app.receipts}
+          onBack={() => navigate({ name: "history" })}
+          onDelete={() => setDeleteReceiptId(selectedReceipt.id)}
+          onRepeatTrip={() => openRepeatDialog(selectedReceipt.id)}
+          onEdit={() => setEditingReceiptId(selectedReceipt.id)}
+          onShare={() => void shareReceipt()}
+        />
       ) : null
     ) : (
       <SettingsPage
         currency={app.currency}
         theme={theme}
         view={settingsView}
+        monthlyBudgetTarget={app.monthlyBudgetTarget}
         onCurrencyChange={app.changeCurrency}
         onThemeChange={changeTheme}
+        onMonthlyTargetChange={app.saveMonthlyBudgetTarget}
         onViewChange={setSettingsView}
       />
     );
@@ -321,10 +353,28 @@ export function App({ storage }: AppProps) {
         }}
       />
 
+      {selectedReceipt && editingReceiptId === selectedReceipt.id && (
+        <ReceiptEditDialog
+          key={selectedReceipt.id}
+          receipt={selectedReceipt}
+          onClose={() => setEditingReceiptId(null)}
+          onSaveMetadata={(changes) => {
+            app.updateReceipt(selectedReceipt.id, changes);
+            setEditingReceiptId(null);
+            app.showNotice("Receipt updated.");
+          }}
+          onAddLine={(line) => {
+            app.addReceiptLine(selectedReceipt.id, line);
+            app.showNotice("Line added to receipt.");
+          }}
+        />
+      )}
+
       <ListActionsDialog
         open={actionsList !== null}
         list={actionsList}
         onClose={() => setActionsList(null)}
+        onTogglePin={() => { if (actionsList) togglePin(actionsList); }}
         onEdit={() => {
           if (!actionsList) return;
           setListDialog({ mode: "edit", list: actionsList });

@@ -62,6 +62,19 @@ export function setListTripBudget(state: AppStateV2, listId: string, tripBudget:
   return replaceList(state, { ...list, tripBudget, updatedAt: now.toISOString() });
 }
 
+/** Pins or unpins a list so it stays at the top of Home and Lists regardless of `updatedAt`. */
+export function setListPinned(state: AppStateV2, listId: string, pinned: boolean, now: Date = new Date()): AppStateV2 {
+  const list = findList(state.lists, listId);
+  if (!list) return state;
+  return replaceList(state, { ...list, pinned, updatedAt: now.toISOString() });
+}
+
+/** Sets (or clears, with null) the optional monthly spending target. Invalid amounts are rejected. */
+export function setMonthlyBudgetTarget(state: AppStateV2, monthlyBudgetTarget: number | null): AppStateV2 {
+  if (monthlyBudgetTarget !== null && (!Number.isFinite(monthlyBudgetTarget) || monthlyBudgetTarget < 0)) return state;
+  return { ...state, monthlyBudgetTarget };
+}
+
 export function addList(state: AppStateV2, list: ShoppingList): AppStateV2 {
   return { ...state, lists: [...state.lists, list], activeListId: list.id };
 }

@@ -69,7 +69,8 @@ function isReceipt(value: unknown): value is Receipt {
     optionalString(r.listId) &&
     optionalString(r.listName) &&
     optionalString(r.storeName) &&
-    optionalNumber(r.remainingBudgetAtTime)
+    optionalNumber(r.remainingBudgetAtTime) &&
+    (r.note === undefined || typeof r.note === "string")
   );
 }
 
@@ -86,6 +87,7 @@ function isShoppingList(value: unknown): value is ShoppingList {
     typeof list.updatedAt === "string" &&
     (list.lastShoppedAt === null || typeof list.lastShoppedAt === "string") &&
     (list.archivedAt === null || typeof list.archivedAt === "string") &&
+    (list.pinned === undefined || typeof list.pinned === "boolean") &&
     (list.tripBudget === undefined || list.tripBudget === null || (typeof list.tripBudget === "number" && Number.isFinite(list.tripBudget) && list.tripBudget >= 0))
   );
 }
@@ -107,7 +109,10 @@ export function isAppStateV2(value: unknown): value is AppStateV2 {
     state.stores.every(isStore) &&
     Array.isArray(state.receipts) &&
     state.receipts.every(isReceipt) &&
-    (state.activeListId === null || typeof state.activeListId === "string")
+    (state.activeListId === null || typeof state.activeListId === "string") &&
+    (state.monthlyBudgetTarget === undefined ||
+      state.monthlyBudgetTarget === null ||
+      (typeof state.monthlyBudgetTarget === "number" && Number.isFinite(state.monthlyBudgetTarget) && state.monthlyBudgetTarget >= 0))
   );
 }
 

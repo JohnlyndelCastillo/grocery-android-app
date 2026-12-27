@@ -325,6 +325,8 @@ body { min-width: 320px; background: var(--color-app); }
   opacity: .88;
   font-size: var(--text-label);
 }
+.home-spending-card .monthly-target-progress { margin-top: 10px; background: var(--color-budget-track); }
+.home-spending-card .monthly-target-progress i { background: var(--color-on-action); }
 .budget-caption { margin: 2px 0 14px; color: var(--color-on-budget-muted); font-size: var(--text-label); }
 .budget-track {
   height: 6px;
@@ -846,7 +848,27 @@ li input[type="checkbox"]:checked::after, #check-all:checked::after, #select-all
 .done .item-title-row .name { color: var(--color-muted); text-decoration: line-through; }
 
 /* ---- History ---- */
-.history-summary { margin: 8px 0 20px; padding: 16px; }
+.history-summary { margin: 8px 0 12px; padding: 16px; }
+.insights-card { margin-bottom: 20px; padding: 16px; }
+.insight-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: .875rem; color: var(--color-muted); }
+.chart-track { display: block; height: 10px; overflow: hidden; border-radius: 999px; background: var(--color-track); }
+.chart-track-store { height: 6px; margin: -2px 0 6px; }
+.chart-bar { display: block; height: 100%; border-radius: inherit; }
+.chart-bar-current { background: var(--color-green); }
+.spending-chart { display: flex; align-items: stretch; gap: 10px; height: 132px; margin-top: 10px; border-bottom: 1px solid var(--color-line); }
+.chart-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.chart-col-value { min-height: 1rem; margin-bottom: 4px; overflow: visible; color: var(--color-muted); font-size: .6875rem; font-weight: 600; text-align: center; white-space: nowrap; }
+.chart-col-value-current { color: var(--color-green); }
+.chart-col-bar-area { flex: 1; display: flex; align-items: flex-end; }
+.chart-col-bar { width: 62%; margin: 0 auto; min-height: 2px; border-radius: 6px 6px 0 0; background: var(--color-green); opacity: .22; }
+.chart-col-previous { background: var(--color-muted); opacity: .55; }
+.chart-col-current { background: var(--color-green); opacity: 1; }
+.chart-months { display: flex; gap: 10px; margin-top: 6px; color: var(--color-muted); font-size: var(--text-label); }
+.chart-months > span { flex: 1; text-align: center; }
+.chart-months .chart-month-current { color: var(--color-ink); font-weight: 600; }
+.price-delta { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; font-size: .6875rem; font-weight: 700; white-space: nowrap; }
+.price-delta.is-up { background: var(--color-danger-soft); color: var(--color-danger); }
+.price-delta.is-down { background: var(--color-green-soft); color: var(--color-green); }
 .history-number { margin-top: 5px; color: var(--color-green); font-size: 1.5625rem; font-weight: 600; letter-spacing: -.035em; }
 .history-foot { margin-top: 5px; color: var(--color-muted); font-size: var(--text-label); }
 .history-month { margin-bottom: 4px; }
@@ -881,7 +903,10 @@ li input[type="checkbox"]:checked::after, #check-all:checked::after, #select-all
 .receipt-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-line-soft); }
 .receipt-line:last-child { border-bottom: 0; }
 .receipt-budget { margin-top: 16px; padding: 12px 16px; border-radius: 19px; background: var(--color-green-soft); color: var(--color-green); }
+.receipt-actions { display: flex; gap: 8px; margin-top: 24px; }
+.receipt-secondary { flex: 1; min-height: 48px; border: 1px solid var(--color-line); border-radius: 15px; background: var(--color-surface); color: var(--color-ink); font-size: .875rem; font-weight: 500; }
 .repeat-trip { width: 100%; min-height: 48px; margin-top: 24px; border-radius: 15px; background: var(--color-green); color: var(--color-on-action); font-size: .875rem; font-weight: 500; }
+.receipt-actions + .repeat-trip { margin-top: 12px; }
 .delete-receipt { width: 100%; min-height: 48px; margin-top: 12px; border-radius: 15px; background: var(--color-danger-soft); color: var(--color-danger); font-size: .875rem; font-weight: 500; }
 
 /* ---- Settings ---- */

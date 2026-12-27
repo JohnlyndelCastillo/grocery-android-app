@@ -17,7 +17,9 @@ import {
   renameList as renameListInState,
   renameStore as renameStoreInState,
   restoreList as restoreListInState,
+  setListPinned as setListPinnedInState,
   setListTripBudget,
+  setMonthlyBudgetTarget as setMonthlyBudgetTargetInState,
   setActiveList as setActiveListInState,
   storeName,
   updateList as updateListInState,
@@ -33,9 +35,19 @@ import {
   updateItem,
   type CreateItemOptions,
 } from "../../domain/items";
-import { addReceipt, buildReceipt, itemsFromReceipt, itemsFromReceiptLines, removeReceipt } from "../../domain/receipts";
+import {
+  addReceipt,
+  addReceiptLine as addReceiptLineToReceipts,
+  buildReceipt,
+  itemsFromReceipt,
+  itemsFromReceiptLines,
+  removeReceipt,
+  updateReceipt as updateReceiptInReceipts,
+  type ReceiptMetadataChanges,
+  type ReceiptLineInput,
+} from "../../domain/receipts";
 import { buildItemSuggestions, type ItemSuggestion } from "../../domain/suggestions";
-import { spentToday } from "../../domain/selectors";
+import { priceChanges as computePriceChanges, spendingInsights as computeSpendingInsights, spentToday } from "../../domain/selectors";
 import { cartTotal, checkedCount, plannedTotal, roundForCurrency } from "../../domain/totals";
 import type { AppStateV2, CurrencyCode, Item, ShoppingList, Store } from "../../domain/types";
 import { isCurrency, loadCurrency, saveCurrency } from "../../storage/currency";
@@ -158,6 +170,9 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     () => buildItemSuggestions(state, { currency, limit: 1000 }),
     [state, currency],
   );
+  const monthlyBudgetTarget = state.monthlyBudgetTarget ?? null;
+  const insights = useMemo(() => computeSpendingInsights(state.receipts, currency), [state.receipts, currency]);
+  const priceChangeList = useMemo(() => computePriceChanges(state.receipts, currency), [state.receipts, currency]);
   const visibleItems = items.filter((item) => (activeTab === "needed" ? !item.checked : item.checked));
   const activeStoreName = storeName(state.stores, activeList?.storeId ?? null);
 
@@ -255,6 +270,9 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     plannedAmount,
     plannedBudgetStatus: plannedStatus,
     itemSuggestions,
+    monthlyBudgetTarget,
+    spendingInsights: insights,
+    priceChanges: priceChangeList,
     overBudget: status.state === "over",
     cartText: money.format(cartAmount),
     plannedText: money.format(plannedAmount),
@@ -331,6 +349,12 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
     deleteReceipt(id: string): void {
       commitState((current) => ({ ...current, receipts: removeReceipt(current.receipts, id) }));
     },
+    updateReceipt(id: string, changes: ReceiptMetadataChanges): void {
+      commitState((current) => ({ ...current, receipts: updateReceiptInReceipts(current.receipts, id, changes) }));
+    },
+    addReceiptLine(id: string, line: ReceiptLineInput): void {
+      commitState((current) => ({ ...current, receipts: addReceiptLineToReceipts(current.receipts, id, line) }));
+    },
     dismissNotice: () => setNotice(null),
     dismissStorageIssue: () => setStorageIssue(null),
     showNotice: (message: string) => setNotice(message),
@@ -400,6 +424,8 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
       commitState((current) => updateListInState(current, listId, { name, storeId })),
     moveListToStore: (listId: string, storeId: string | null) =>
       commitState((current) => moveListToStoreInState(current, listId, storeId)),
+    setListPinned: (listId: string, pinned: boolean) =>
+      commitState((current) => setListPinnedInState(current, listId, pinned)),
     duplicateList,
     archiveList: (listId: string) => commitState((current) => archiveListInState(current, listId)),
     restoreList: (listId: string) => commitState((current) => restoreListInState(current, listId)),
@@ -432,6 +458,12 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
         if (!list) return current;
         return setListTripBudget(current, list.id, value);
       });
+    },
+    saveMonthlyBudgetTarget(raw: string): void {
+      const parsed = parseBudget(raw);
+      if (!parsed.ok) return;
+      const value = parsed.value === null ? null : roundForCurrency(parsed.value, currency);
+      commitState((current) => setMonthlyBudgetTargetInState(current, value));
     },
     changeCurrency(next: CurrencyCode): void {
       if (!isCurrency(next)) return;

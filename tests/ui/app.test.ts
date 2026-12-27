@@ -111,6 +111,14 @@ describe("Home", () => {
     expect(q("#history-page")).not.toBeNull();
   });
 
+  it("offers the pinned list on Home regardless of recency", () => {
+    const pinned = makeList("Pinned weekly", [], { id: "pinned", pinned: true, updatedAt: "2026-11-01T00:00:00.000Z" });
+    const newer = makeList("Newer", [eggs], { id: "newer", updatedAt: "2026-11-22T00:00:00.000Z" });
+    const { q } = setup({ state: makeState({ lists: [newer, pinned], activeListId: "newer" }) });
+    expect(q(".active-list-title").textContent).toBe("Pinned weekly");
+    expect(q(".active-list-label").textContent).toContain("Pinned");
+  });
+
   it("repeats a trip from a receipt", () => {
     const { q, click, saved } = setup({ state: makeState({ receipts: [makeReceipt({ id: "r1", listName: "Weekly" })] }) });
     click("#home-repeat-trip");
@@ -316,6 +324,22 @@ describe("Lists", () => {
     const edited = saved().lists.find((list) => list.id === "market-list")!;
     expect(edited.name).toBe("Market run renamed");
     expect(edited.storeId).toBe("bakery");
+  });
+
+  it("pins a list to the top of Lists and can unpin it again", () => {
+    const { q, qa, click, saved } = setup({ state: state(), hash: "#/lists" });
+    act(() => { qa<HTMLButtonElement>(".list-options")[2].click(); }); // Loose list
+    expect(q("#list-action-pin").textContent).toBe("Pin list");
+    click("#list-action-pin");
+    expect(saved().lists.find((list) => list.id === "loose")?.pinned).toBe(true);
+    expect(qa(".store-group")[0].getAttribute("aria-label")).toBe("Pinned lists");
+    expect(qa(".pinned-group .list-name")[0].textContent).toBe("Loose list");
+
+    act(() => { qa<HTMLButtonElement>(".list-options")[0].click(); }); // the pinned card is first now
+    expect(q("#list-action-pin").textContent).toBe("Unpin list");
+    click("#list-action-pin");
+    expect(saved().lists.find((list) => list.id === "loose")?.pinned).toBe(false);
+    expect(qa(".pinned-group")).toHaveLength(0);
   });
 
   it("manages stores: add, recolor, rename and delete", () => {
@@ -701,6 +725,24 @@ describe("List detail", () => {
     expect(q("#planned-budget-status").textContent).toContain("over (planned)");
   });
 
+  it("shares the list as plain text", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const originalNavigator = window.navigator;
+    Object.defineProperty(window, "navigator", { value: { share }, configurable: true });
+    try {
+      const { q } = detail([rice, eggs]);
+      await act(async () => { q<HTMLButtonElement>("#share-list").click(); });
+      expect(share).toHaveBeenCalledTimes(1);
+      const shared = share.mock.calls[0][0] as { title?: string; text: string };
+      expect(shared.title).toBe("My list");
+      expect(shared.text).toContain("My list");
+      expect(shared.text).toContain("Rice");
+      expect(shared.text).toContain("Planned total");
+    } finally {
+      Object.defineProperty(window, "navigator", { value: originalNavigator, configurable: true });
+    }
+  });
+
   it("shows the budget row and opens the sheet from it", () => {
     const { q, click } = setup({ state: stateWith([{ ...rice, checked: true }]), budget: 500, hash: "#/lists/list-1" });
     expect(q("#budget-row").textContent).toContain("Trip budget · PHP\u00a0500");
@@ -731,6 +773,37 @@ describe("Settings and routing", () => {
     expect(q("#settings-home").textContent).toContain("About");
     expect(q("#open-receipts")).toBeNull();
     expect(q("#currency-value").textContent).toBe("PHP");
+  });
+
+  it("sets a monthly target and shows progress toward it on Home", () => {
+    const receipt = makeReceipt({ id: "today", finishedAt: new Date().toISOString(), total: 250 });
+    const { q, click, type, submit, saved } = setup({ state: makeState({ receipts: [receipt] }) });
+    click("#nav-settings");
+    click("#open-monthly-target");
+    expect(q("#settings-title").textContent).toBe("Monthly target");
+
+    type("#monthly-target-input", "-5");
+    submit("#monthly-target-form");
+    expect(q("#monthly-target-error").textContent).toContain("valid amount");
+    expect(saved().monthlyBudgetTarget).toBeUndefined();
+
+    type("#monthly-target-input", "1000");
+    submit("#monthly-target-form");
+    expect(saved().monthlyBudgetTarget).toBe(1000);
+    expect(q("#monthly-target-value").textContent).toContain("1,000");
+
+    click("#nav-home");
+    expect(q('[aria-label="Progress toward monthly spending target"]').getAttribute("aria-valuenow")).toBe("25");
+    expect(q("#monthly-target-text").textContent).toContain("250");
+    expect(q("#monthly-target-text").textContent).toContain("1,000");
+    expect(q("#monthly-target-text").textContent).toContain("750 left");
+
+    click("#nav-settings");
+    click("#open-monthly-target");
+    click("#clear-monthly-target");
+    expect(saved().monthlyBudgetTarget).toBeNull();
+    click("#nav-home");
+    expect(document.querySelector("#monthly-target-text")).toBeNull();
   });
 
   it("opens About, shows the version and links to the release", () => {
@@ -879,6 +952,91 @@ describe("History", () => {
     expect(repeated.items.map((item) => item.name)).toEqual(["Rice", "Milk"]);
     expect(repeated.items.every((item) => !item.checked)).toBe(true);
     expect(saved().receipts).toHaveLength(3); // the receipt itself is untouched
+  });
+
+  it("shows month-over-month insights, average trip, by-store breakdown and price changes", () => {
+    const nowDate = new Date();
+    const prevMonth = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 15, 12).toISOString();
+    const insightReceipts = [
+      makeReceipt({ id: "cur1", finishedAt: nowDate.toISOString(), total: 600, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "cur2", finishedAt: nowDate.toISOString(), total: 200, storeName: "Bakery", lines: [{ name: "Bread", qty: 1, price: 200 }] }),
+      makeReceipt({ id: "prev", finishedAt: prevMonth, total: 500, storeName: "Market", lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const { q, qa } = setup({ state: makeState({ receipts: insightReceipts }), hash: "#/history" });
+    const insights = q("#spending-insights").textContent ?? "";
+    expect(insights).toContain("+60%");
+    expect(insights).toContain("Average trip");
+    expect(insights).toContain("400");
+    const byStore = q("#spending-by-store").textContent ?? "";
+    expect(byStore).toContain("Market");
+    expect(byStore).toContain("600");
+    expect(byStore).toContain("Bakery");
+    const changes = q("#price-changes").textContent ?? "";
+    expect(changes).toContain("Rice");
+    expect(changes).toContain("10%");
+    // Visualizations: six-month column chart, by-store bars, and a price-delta pill.
+    expect(qa(".spending-chart .chart-col")).toHaveLength(6);
+    expect(qa(".spending-chart .chart-col-current")[0].getAttribute("style")).toContain("height: 100%");
+    expect(q("#spending-insights").textContent).toContain("800"); // this month: 600 + 200
+    expect(qa("#spending-by-store .chart-bar")).not.toHaveLength(0);
+    expect(q("#price-changes .price-delta").textContent).toContain("10%");
+  });
+
+  it("shows the last paid price on receipt lines", () => {
+    const lastPaidReceipts = [
+      makeReceipt({ id: "new", finishedAt: "2026-11-20T10:00:00.000Z", storeName: "Market", total: 55, lines: [{ name: "Rice", qty: 1, price: 55 }] }),
+      makeReceipt({ id: "old", finishedAt: "2026-10-05T10:00:00.000Z", storeName: "Bakery", total: 50, lines: [{ name: "Rice", qty: 1, price: 50 }] }),
+    ];
+    const { q, click } = setup({ state: makeState({ receipts: lastPaidReceipts }), hash: "#/history" });
+    click("#receipts-list button");
+    expect(q("#receipt-detail").textContent).toContain("Last paid");
+    expect(q("#receipt-detail").textContent).toContain("price up");
+  });
+
+  it("edits receipt metadata and adds a forgotten line", () => {
+    const { q, click, type, saved } = setup({ state: makeState({ receipts }), hash: "#/history" });
+    click("#receipts-list button"); // r1: Market, Rice+Milk, total 250
+    click("#edit-receipt");
+    expect(q<HTMLDialogElement>("#edit-receipt-dialog").open).toBe(true);
+    type("#edit-receipt-store", "Corner shop");
+    type("#edit-receipt-note", "weekly note");
+    const metadataForm = q("#edit-receipt-store").closest("form")!;
+    act(() => { metadataForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(saved().receipts[0].storeName).toBe("Corner shop");
+    expect(saved().receipts[0].note).toBe("weekly note");
+    expect(q("#receipt-context").textContent).toBe("Corner shop");
+    expect(q("#receipt-note").textContent).toContain("weekly note");
+
+    click("#edit-receipt");
+    type("#add-line-name", "Eggs");
+    type("#add-line-qty", "2");
+    type("#add-line-price", "15");
+    const lineForm = q("#add-line-name").closest("form")!;
+    act(() => { lineForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(q("#receipt-edit-lines").textContent).toContain("Eggs");
+    expect(q("#receipt-edit-total").textContent).toContain("280");
+    act(() => { q<HTMLButtonElement>('[aria-label="Close edit receipt"]').click(); });
+    expect(q("#receipt-detail").textContent).toContain("Eggs");
+    expect(saved().receipts[0].lines).toHaveLength(3);
+    expect(saved().receipts[0].total).toBe(280);
+  });
+
+  it("shares a receipt as plain text via the Web Share API", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const originalNavigator = window.navigator;
+    Object.defineProperty(window, "navigator", { value: { share }, configurable: true });
+    try {
+      const { q, click } = setup({ state: makeState({ receipts }), hash: "#/history" });
+      click("#receipts-list button");
+      await act(async () => { q<HTMLButtonElement>("#share-receipt").click(); });
+      expect(share).toHaveBeenCalledTimes(1);
+      const shared = share.mock.calls[0][0] as { title?: string; text: string };
+      expect(shared.text).toContain("Market");
+      expect(shared.text).toContain("Rice");
+      expect(shared.text).toContain("250");
+    } finally {
+      Object.defineProperty(window, "navigator", { value: originalNavigator, configurable: true });
+    }
   });
 
   it("deletes a receipt only after confirming", () => {

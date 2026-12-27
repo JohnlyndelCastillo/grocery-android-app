@@ -6,13 +6,14 @@ interface ListActionsDialogProps {
   list: ShoppingList | null;
   onClose(): void;
   onEdit(): void;
+  onTogglePin(): void;
   onDuplicate(): void;
   onArchive(): void;
   onRestore(): void;
   onDelete(): void;
 }
 
-export function ListActionsDialog({ open, list, onClose, onEdit, onDuplicate, onArchive, onRestore, onDelete }: ListActionsDialogProps) {
+export function ListActionsDialog({ open, list, onClose, onEdit, onTogglePin, onDuplicate, onArchive, onRestore, onDelete }: ListActionsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function ListActionsDialog({ open, list, onClose, onEdit, onDuplicate, on
           <h2 id="list-actions-title" className="m-0 px-1 pb-3 text-sheet font-semibold">{list?.name ?? "List options"}</h2>
           <div className="list-actions-group">
             <button id="list-action-edit" className={row} type="button" onClick={onEdit}>Edit list</button>
+            <button id="list-action-pin" className={row} type="button" onClick={onTogglePin}>{list?.pinned ? "Unpin list" : "Pin list"}</button>
             <button id="list-action-duplicate" className={row} type="button" onClick={onDuplicate}>Duplicate list</button>
             {archived ? (
               <button id="list-action-restore" className={row} type="button" onClick={onRestore}>Restore list</button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addReceipt, buildReceipt, itemsFromReceipt, removeReceipt } from "../../src/domain/receipts";
+import { addReceipt, addReceiptLine, buildReceipt, itemsFromReceipt, removeReceipt, updateReceipt } from "../../src/domain/receipts";
 import type { Item } from "../../src/domain/types";
 
 const rice: Item = { id: "1", name: "Rice", qty: 2, price: 50, checked: true };
@@ -57,6 +57,59 @@ describe("buildReceipt", () => {
     const receipt = buildReceipt([detailed], ctx)!;
     expect(receipt.lines[0]).toEqual({ name: "Rice", qty: 2, price: 50, unit: "kg", note: "ripe", category: "Produce" });
   });
+
+describe("updateReceipt", () => {
+  const base = buildReceipt([rice], ctx)!;
+
+  it("edits store, date and note without touching lines or total", () => {
+    const next = updateReceipt([base], base.id, {
+      storeName: "  Corner shop ",
+      finishedAt: "2026-11-02T09:30:00.000Z",
+      note: " weekly ",
+    })[0];
+    expect(next).toMatchObject({
+      storeName: "Corner shop",
+      finishedAt: "2026-11-02T09:30:00.000Z",
+      note: "weekly",
+      total: 100,
+      lines: [{ name: "Rice", qty: 2, price: 50 }],
+    });
+  });
+
+  it("clears store and note when given blanks, and rejects an invalid date", () => {
+    const cleared = updateReceipt([{ ...base, storeName: "Market", note: "old" }], base.id, { storeName: " ", note: "" })[0];
+    expect(cleared.storeName).toBeNull();
+    expect(cleared.note).toBeUndefined();
+    const list = [base];
+    expect(updateReceipt(list, base.id, { finishedAt: "not-a-date" })).toBe(list);
+    expect(updateReceipt(list, "missing", { note: "x" })).toEqual(list);
+  });
+});
+
+describe("addReceiptLine", () => {
+  it("appends a forgotten line and recomputes the total in the receipt currency", () => {
+    const base = buildReceipt([rice], ctx)!; // 2 x 50 = 100 PHP
+    const next = addReceiptLine([base], base.id, { name: " Milk ", qty: 1, price: 120, unit: "L", category: "Dairy" })[0];
+    expect(next.lines).toHaveLength(2);
+    expect(next.lines[1]).toEqual({ name: "Milk", qty: 1, price: 120, unit: "L", category: "Dairy" });
+    expect(next.total).toBe(220);
+    expect(next.remainingBudgetAtTime).toBe(-70); // 150 budget - 220 new total, no longer the stale finish-time snapshot
+  });
+
+  it("rounds VND totals to whole đồng", () => {
+    const receipt = { ...buildReceipt([rice], ctx)!, currency: "VND" as const, total: 100 };
+    const next = addReceiptLine([receipt], receipt.id, { name: "Tea", qty: 1, price: 50.6 })[0];
+    expect(next.total).toBe(151);
+  });
+
+  it("rejects blank names and invalid quantities or prices", () => {
+    const base = buildReceipt([rice], ctx)!;
+    const list = [base];
+    expect(addReceiptLine(list, base.id, { name: " ", qty: 1, price: 1 })).toBe(list);
+    expect(addReceiptLine(list, base.id, { name: "Milk", qty: -1, price: 1 })).toBe(list);
+    expect(addReceiptLine(list, base.id, { name: "Milk", qty: 1, price: Number.NaN })).toBe(list);
+  });
+});
 
 describe("receipt list helpers", () => {
   it("puts the newest receipt first and can remove by id", () => {

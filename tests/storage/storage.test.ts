@@ -69,6 +69,38 @@ describe("localStorage adapter: app state", () => {
     expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
   });
 
+  it("round-trips Phase 3 fields (pinned, receipt note, monthly target) and loads older records without them", () => {
+    const s = createLocalStorageAdapter();
+    const state = makeState({
+      lists: [makeList("Groceries", [legacyItem], { pinned: true })],
+      receipts: [makeReceipt({ id: "r1", note: "weekly shop" })],
+      activeListId: "list-1",
+      monthlyBudgetTarget: 5000,
+    });
+    s.saveState(state);
+    expect(s.loadState()).toEqual(state);
+
+    // A record saved before Phase 3 (no pinned/note/monthlyBudgetTarget keys) still loads.
+    const older = makeState({ lists: [makeList("Groceries", [legacyItem])], activeListId: "list-1" });
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(older));
+    expect(s.loadState().lists[0].pinned).toBeUndefined();
+    expect(s.loadState().monthlyBudgetTarget).toBeUndefined();
+  });
+
+  it("rejects records with a non-boolean pin or a negative monthly target", () => {
+    const badPin = makeList("Groceries", []);
+    (badPin as unknown as { pinned: string }).pinned = "yes";
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(makeState({ lists: [badPin], activeListId: badPin.id })));
+    expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
+
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(makeState({ monthlyBudgetTarget: -5 })));
+    expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
+
+    const badNote = makeState({ receipts: [{ ...makeReceipt({ id: "r1" }), note: 5 as never }] });
+    localStorage.setItem(APP_STATE_KEY, JSON.stringify(badNote));
+    expect(createLocalStorageAdapter().loadState()).toEqual(makeState());
+  });
+
   it("starts a fresh install with an empty state and no auto-created list", () => {
     const s = createLocalStorageAdapter();
     const state = s.loadState();

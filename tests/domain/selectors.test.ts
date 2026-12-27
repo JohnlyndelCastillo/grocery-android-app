@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { localDateKey, localMonthKey, monthKeyOf } from "../../src/domain/dates";
 import {
   continueList,
+  latestPriceSightings,
   listSummary,
   monthSpending,
+  monthlySpendingSeries,
+  previousPriceSighting,
+  priceChanges,
   receiptsByMonth,
   recentReceipts,
+  spendingInsights,
   spentToday,
 } from "../../src/domain/selectors";
 import { makeItem, makeList, makeReceipt, makeState } from "../helpers/appState";
@@ -122,6 +127,18 @@ describe("continueList", () => {
     expect(continueList(makeState())).toBeNull();
   });
 
+  it("prefers a pinned list over in-cart and recent lists, regardless of updatedAt", () => {
+    const pinned = makeList("Pinned", [], { id: "pinned", pinned: true, updatedAt: "2026-11-01T00:00:00.000Z" });
+    const inCart = makeList("InCart", [makeItem({ checked: true })], { id: "cart", updatedAt: "2026-11-22T00:00:00.000Z" });
+    expect(continueList(makeState({ lists: [inCart, pinned], activeListId: "cart" }))?.id).toBe("pinned");
+    // Among pinned lists, one with work in progress still wins.
+    const pinnedBusy = makeList("PinnedBusy", [makeItem({ id: "x", checked: true })], { id: "pinned-busy", pinned: true, updatedAt: "2026-11-01T00:00:00.000Z" });
+    expect(continueList(makeState({ lists: [pinned, pinnedBusy, inCart], activeListId: "cart" }))?.id).toBe("pinned-busy");
+    // Archived pinned lists are not offered.
+    const archivedPinned = makeList("ArchivedPinned", [], { id: "ap", pinned: true, archivedAt: "2026-11-01T00:00:00.000Z" });
+    expect(continueList(makeState({ lists: [archivedPinned, inCart], activeListId: "cart" }))?.id).toBe("cart");
+  });
+
   it("never offers an archived list", () => {
     const archived = makeList("Archived", [makeItem({ checked: true })], { id: "archived", archivedAt: "2026-11-01T00:00:00.000Z" });
     expect(continueList(makeState({ lists: [archived], activeListId: "archived" }))).toBeNull();
@@ -164,5 +181,79 @@ describe("receipt selectors", () => {
 
   it("skips receipts with an unparseable date", () => {
     expect(receiptsByMonth([makeReceipt({ id: "bad", finishedAt: "nope" }), older])).toHaveLength(1);
+  });
+});
+
+describe("spendingInsights", () => {
+  const receipts = [
+    makeReceipt({ id: "a", finishedAt: iso(new Date(2026, 10, 20, 8)), total: 300, storeName: "Market" }),
+    makeReceipt({ id: "b", finishedAt: iso(new Date(2026, 10, 21, 8)), total: 100, storeName: "Market" }),
+    makeReceipt({ id: "c", finishedAt: iso(new Date(2026, 10, 21, 9)), total: 200, storeName: "Bakery" }),
+    makeReceipt({ id: "usd", finishedAt: iso(new Date(2026, 10, 21, 10)), total: 5, currency: "USD", storeName: "Market" }),
+    makeReceipt({ id: "prev", finishedAt: iso(new Date(2026, 9, 15, 8)), total: 500, storeName: "Market" }),
+  ];
+
+  it("compares months, averages trips, and breaks current-month spending down by store", () => {
+    const insights = spendingInsights(receipts, "PHP", now);
+    expect(insights.current).toEqual({ month: "2026-11", total: 600, tripCount: 3, averageTripCost: 200 });
+    expect(insights.previous).toEqual({ month: "2026-10", total: 500, tripCount: 1, averageTripCost: 500 });
+    expect(insights.changeAmount).toBe(100);
+    expect(insights.changePercent).toBe(20);
+    expect(insights.otherCurrencyReceipts).toBe(1);
+    expect(insights.byStore).toEqual([
+      { name: "Market", total: 400, tripCount: 2 },
+      { name: "Bakery", total: 200, tripCount: 1 },
+    ]);
+  });
+
+  it("builds a six-month series oldest-first with explicit zero months", () => {
+    const series = monthlySpendingSeries(receipts, "PHP", now);
+    expect(series.map((entry) => entry.month)).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+    expect(series.map((entry) => entry.total)).toEqual([0, 0, 0, 0, 500, 600]);
+    expect(series.at(-1)?.averageTripCost).toBe(200);
+  });
+
+  it("reports no percent change when last month had no same-currency spending", () => {
+    const insights = spendingInsights(receipts.slice(0, 3), "PHP", now);
+    expect(insights.changePercent).toBeNull();
+    expect(insights.previous.total).toBe(0);
+  });
+});
+
+describe("price history", () => {
+  const receipts = [
+    makeReceipt({
+      id: "new", finishedAt: "2026-11-20T10:00:00.000Z", storeName: "Market",
+      lines: [{ name: "Rice", qty: 1, price: 55 }, { name: "Milk", qty: 1, price: 120 }],
+    }),
+    makeReceipt({
+      id: "old", finishedAt: "2026-10-05T10:00:00.000Z", storeName: "Bakery",
+      lines: [{ name: "rice", qty: 1, price: 50 }, { name: "Milk", qty: 1, price: 120 }, { name: "Eggs", qty: 1, price: 30 }],
+    }),
+    makeReceipt({
+      id: "usd", finishedAt: "2026-11-21T10:00:00.000Z", currency: "USD",
+      lines: [{ name: "Rice", qty: 1, price: 9 }],
+    }),
+  ];
+
+  it("keeps the latest sighting per item in one currency", () => {
+    const latest = latestPriceSightings(receipts, "PHP");
+    expect(latest.find((s) => s.name.toLowerCase() === "rice")).toMatchObject({ price: 55, storeName: "Market" });
+    expect(latest.find((s) => s.name.startsWith("Eggs"))?.price).toBe(30);
+  });
+
+  it("finds the price paid before a given receipt", () => {
+    const newest = receipts[0];
+    expect(previousPriceSighting(receipts, newest, "Rice")).toMatchObject({ price: 50, storeName: "Bakery" });
+    expect(previousPriceSighting(receipts, receipts[1], "Rice")).toBeNull();
+    expect(previousPriceSighting(receipts, newest, "Unknown")).toBeNull();
+  });
+
+  it("reports price changes only when the latest price actually moved", () => {
+    const changes = priceChanges(receipts, "PHP");
+    expect(changes).toEqual([
+      expect.objectContaining({ name: "Rice", currentPrice: 55, previousPrice: 50, changeAmount: 5, changePercent: 10 }),
+    ]);
+    expect(changes[0].history.map((s) => s.price)).toEqual([50, 55]); // oldest first, for charting
   });
 });

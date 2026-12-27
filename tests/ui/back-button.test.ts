@@ -182,6 +182,17 @@ describe("Back button in the app", () => {
     expect(q("#cart-tab").textContent).toContain("In cart 1");
   });
 
+  it("closes the receipt editor first, staying on that receipt", async () => {
+    const { q, click } = await setup();
+    click("#nav-history");
+    click("#receipts-list button");
+    click("#edit-receipt");
+    expect(q<HTMLDialogElement>("#edit-receipt-dialog").open).toBe(true);
+    pressBack();
+    expect(document.querySelector("#edit-receipt-dialog")).toBeNull(); // unmounted on close
+    expect(q("#receipt-detail")).not.toBeNull();
+  });
+
   it("closes the item delete confirmation, keeping the item", async () => {
     const { q, click } = await setup();
     click(".active-list button"); // open the list
