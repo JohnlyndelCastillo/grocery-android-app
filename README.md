@@ -18,13 +18,13 @@ A phone-friendly grocery planner for keeping independent shopping lists, trackin
 
 ## Screens
 
-These images show the initial v3 design. The current Home screen uses monthly spending and each list has its own trip budget.
+These images show the v4.0.0 design across Home, Lists, List detail (grouped by aisle), History (with the compact spending trend chart), Receipt detail (with last-paid price comparisons), and Settings (with Data backup/export).
 
 | Home | Lists | List detail |
 | --- | --- | --- |
-| ![Home](docs/images/grocery-v3-home.png) | ![Lists](docs/images/grocery-v3-lists.png) | ![List detail](docs/images/grocery-v3-list-detail.png) |
+| ![Home](docs/images/grocery-v4-home.png) | ![Lists](docs/images/grocery-v4-lists.png) | ![List detail](docs/images/grocery-v4-list-detail.png) |
 | History | Receipt detail | Settings |
-| ![History](docs/images/grocery-v3-history.png) | ![Receipt detail](docs/images/grocery-v3-receipt-detail.png) | ![Settings](docs/images/grocery-v3-settings.png) |
+| ![History](docs/images/grocery-v4-history.png) | ![Receipt detail](docs/images/grocery-v4-receipt-detail.png) | ![Settings](docs/images/grocery-v4-settings.png) |
 
 The [Home, Lists, and History implementation approach](docs/home-lists-history-implementation-approach.md) records the original design and migration plan. The app includes subsequent changes to budgets, search, and item editing.
 

@@ -36,14 +36,6 @@ function SpendingChart({ series, money, selectedMonth, target, onSelectMonth }: 
   return (
     <div className="spending-chart-wrap" role="group" aria-label="Spending by month for the last six months">
       <div className="spending-chart">
-        {targetPct !== null && (
-          <div
-            className="chart-target-line"
-            style={{ bottom: `${targetPct}%` }}
-            aria-hidden="true"
-            title={`Target: ${money.format(target!)}`}
-          />
-        )}
         {series.map((entry, index) => {
           const isCurrent = index === series.length - 1;
           const isSelected = entry.month === selectedMonth;
@@ -70,6 +62,15 @@ function SpendingChart({ series, money, selectedMonth, target, onSelectMonth }: 
             </button>
           );
         })}
+        {targetPct !== null && (
+          <div className="chart-target-layer" aria-hidden="true">
+            <div
+              className="chart-target-line"
+              style={{ bottom: `${targetPct}%` }}
+              title={`Target: ${money.format(target!)}`}
+            />
+          </div>
+        )}
       </div>
       <div className="chart-months" aria-hidden="true">
         {series.map((entry, index) => {
