@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Check, ChevronLeft, ExternalLink } from "lucide-react";
 import { version } from "../../../package.json";
 import { parseBudget } from "../../domain/budget";
@@ -14,9 +14,13 @@ interface SettingsPageProps {
   theme: ThemeId;
   view: SettingsPageView;
   monthlyBudgetTarget: number | null;
+  receiptCount: number;
   onCurrencyChange(currency: CurrencyCode): void;
   onThemeChange(theme: ThemeId): void;
   onMonthlyTargetChange(raw: string): void;
+  onExportBackup(): void;
+  onImportBackupFile(rawJson: string): void;
+  onExportReceiptsCsv(): void;
   onViewChange(view: SettingsPageView): void;
 }
 
@@ -28,11 +32,32 @@ const currencyOptions: { code: CurrencyCode; label: string }[] = [
   { code: "USD", label: "US dollar (USD)" },
 ];
 
-export function SettingsPage({ currency, theme, view, monthlyBudgetTarget, onCurrencyChange, onThemeChange, onMonthlyTargetChange, onViewChange }: SettingsPageProps) {
+export function SettingsPage({
+  currency,
+  theme,
+  view,
+  monthlyBudgetTarget,
+  receiptCount,
+  onCurrencyChange,
+  onThemeChange,
+  onMonthlyTargetChange,
+  onExportBackup,
+  onImportBackupFile,
+  onExportReceiptsCsv,
+  onViewChange,
+}: SettingsPageProps) {
   const activeThemeLabel = THEME_OPTIONS.find((option) => option.id === theme)?.label ?? "Forest";
   const money = makeMoney(currency);
   const monthlyTargetInputRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [monthlyTargetError, setMonthlyTargetError] = useState(false);
+
+  function handleImportFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    void file.text().then((raw) => onImportBackupFile(raw));
+  }
 
   function handleMonthlyTargetSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,6 +108,35 @@ export function SettingsPage({ currency, theme, view, monthlyBudgetTarget, onCur
                 </SettingsRow>
               </SettingsGroup>
               <p className="settings-section-note">Currency formats totals; theme changes app colors. The monthly target compares this month’s receipts in the selected currency.</p>
+            </section>
+            <section className="settings-section" aria-labelledby="settings-data-heading">
+              <h2 id="settings-data-heading" className="settings-section-heading">Data</h2>
+              <SettingsGroup>
+                <SettingsRow id="export-backup" onClick={onExportBackup}>
+                  <span>Export backup (JSON)</span>
+                  <ChevronIcon />
+                </SettingsRow>
+                <SettingsRow id="import-backup" onClick={() => importInputRef.current?.click()}>
+                  <span>Import backup (JSON)</span>
+                  <ChevronIcon />
+                </SettingsRow>
+                <SettingsRow id="export-receipts-csv" onClick={onExportReceiptsCsv}>
+                  <span>Export receipts (CSV)</span>
+                  <span className="flex items-center gap-2">
+                    <span className="num text-label text-muted">{receiptCount}</span>
+                    <ChevronIcon />
+                  </span>
+                </SettingsRow>
+              </SettingsGroup>
+              <input
+                ref={importInputRef}
+                id="import-backup-input"
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={handleImportFileChange}
+              />
+              <p className="settings-section-note">Backups include your lists, stores, receipts, and preferences. Stored locally on this device.</p>
             </section>
             <section className="settings-section" aria-labelledby="settings-app-heading">
               <h2 id="settings-app-heading" className="settings-section-heading">App</h2>

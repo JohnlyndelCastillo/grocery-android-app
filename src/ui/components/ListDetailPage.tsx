@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, Ellipsis, Share2 } from "lucide-react";
 import { groupItemsByCategory, sortItems, type ItemSort } from "../../domain/items";
 import type { ShoppingList as ShoppingListRecord } from "../../domain/types";
@@ -39,12 +39,14 @@ export function ListDetailPage({ app, list, storeName, onBack, onOpenBudget, onO
   const neededCount = list.items.filter((item) => !item.checked).length;
   const doneCount = list.items.length - neededCount;
   const progress = list.items.length === 0 ? 0 : doneCount / list.items.length;
-  const matchingItems = filterItems(list.items, itemQuery);
-  const neededMatches = matchingItems.filter((item) => !item.checked).length;
-  const cartMatches = matchingItems.filter((item) => item.checked).length;
-  const tabItems = matchingItems.filter((item) => app.activeTab === "needed" ? !item.checked : item.checked);
-  const visibleItems = sortItems(tabItems, sort);
-  const groups = groupByAisle ? groupItemsByCategory(visibleItems) : undefined;
+  const matchingItems = useMemo(() => filterItems(list.items, itemQuery), [list.items, itemQuery]);
+  const neededMatches = useMemo(() => matchingItems.filter((item) => !item.checked).length, [matchingItems]);
+  const cartMatches = matchingItems.length - neededMatches;
+  const visibleItems = useMemo(() => {
+    const tabItems = matchingItems.filter((item) => app.activeTab === "needed" ? !item.checked : item.checked);
+    return sortItems(tabItems, sort);
+  }, [matchingItems, app.activeTab, sort]);
+  const groups = useMemo(() => groupByAisle ? groupItemsByCategory(visibleItems) : undefined, [groupByAisle, visibleItems]);
   const searchActive = itemQuery.trim().length > 0;
   const emptyMessage = searchActive && list.items.length > 0
     ? "No matching items in this tab."

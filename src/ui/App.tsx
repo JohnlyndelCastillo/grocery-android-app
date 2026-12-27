@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GroceryStorage } from "../storage/storage";
 import { applyTheme, loadTheme, saveTheme, type ThemeId } from "../storage/theme";
-import type { ShoppingList, Store } from "../domain/types";
+import { buildBackupJson, parseBackupJson, receiptsToCsv, summarizeBackup, type BackupPreferences } from "../domain/backup";
+import type { AppStateV2, ShoppingList, Store } from "../domain/types";
+import { downloadTextFile } from "./download";
 import { BudgetSheet } from "./components/BudgetSheet";
 import { BottomNav } from "./components/BottomNav";
 import { DeleteDialog } from "./components/DeleteDialog";
 import { FinishTripDialog } from "./components/FinishTripDialog";
 import { HistoryPage } from "./components/HistoryPage";
 import { HomePage } from "./components/HomePage";
+import { ImportBackupDialog } from "./components/ImportBackupDialog";
 import { ItemEditDialog } from "./components/ItemEditDialog";
 import { ListActionsDialog } from "./components/ListActionsDialog";
 import { ListDetailPage } from "./components/ListDetailPage";
@@ -51,6 +54,7 @@ export function App({ storage }: AppProps) {
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<{ state: AppStateV2; preferences: BackupPreferences; exportedAt: string | null } | null>(null);
 
   function changeTheme(next: ThemeId) {
     setTheme(next);
@@ -89,6 +93,23 @@ export function App({ storage }: AppProps) {
     if (route.name !== "receipt") setEditingReceiptId(null);
   }, [route.name]);
 
+  // Handle Android static app shortcuts dispatched by MainActivity.
+  useEffect(() => {
+    function handleShortcut(event: Event) {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail === "new-list") {
+        navigate({ name: "lists" });
+        setListDialog({ mode: "create" });
+      } else if (detail === "resume-shopping") {
+        const active = app.activeList;
+        if (active) navigate({ name: "list", listId: active.id });
+        else navigate({ name: "lists" });
+      }
+    }
+    window.addEventListener("app-shortcut", handleShortcut);
+    return () => window.removeEventListener("app-shortcut", handleShortcut);
+  }, [app.activeList, navigate]);
+
   // Remember where each tab or detail was scrolled.
   useLayoutEffect(() => {
     const scroller = document.getElementById("screen-scroll");
@@ -102,6 +123,7 @@ export function App({ storage }: AppProps) {
   useBackButton(() => {
     if (editingItemId) { setEditingItemId(null); return true; }
     if (editingReceiptId) { setEditingReceiptId(null); return true; }
+    if (importPreview) { setImportPreview(null); return true; }
     if (finishTripOpen) { setFinishTripOpen(false); return true; }
     if (budgetOpen) { setBudgetOpen(false); return true; }
     if (listDialog) { setListDialog(null); return true; }
@@ -180,6 +202,43 @@ export function App({ storage }: AppProps) {
     const outcome = await shareOrCopyText(formatReceiptAsText(selectedReceipt), "Receipt");
     if (outcome === "copied") app.showNotice("Receipt copied to clipboard.");
     else if (outcome === "failed") app.showNotice("Could not share or copy this receipt.");
+  }
+
+  function exportBackup() {
+    const json = buildBackupJson(app.state, { currency: app.currency, theme });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const ok = downloadTextFile(`grocery-backup-${stamp}.json`, json, "application/json");
+    app.showNotice(ok ? "Backup exported." : "Could not export backup on this device.");
+  }
+
+  function importBackupFile(rawJson: string) {
+    const parsed = parseBackupJson(rawJson);
+    if (!parsed.ok) {
+      app.showNotice(parsed.error);
+      return;
+    }
+    setImportPreview({ state: parsed.state, preferences: parsed.preferences, exportedAt: parsed.exportedAt });
+  }
+
+  function confirmImport(mode: "merge" | "replace") {
+    if (!importPreview) return;
+    if (mode === "merge") app.mergeImportedState(importPreview.state);
+    else app.replaceState(importPreview.state);
+    if (importPreview.preferences.currency && mode === "replace") app.changeCurrency(importPreview.preferences.currency);
+    if (importPreview.preferences.theme && mode === "replace") changeTheme(importPreview.preferences.theme);
+    setImportPreview(null);
+    app.showNotice(mode === "merge" ? "Backup merged." : "Backup restored.");
+  }
+
+  function exportReceiptsCsv() {
+    if (app.receipts.length === 0) {
+      app.showNotice("No receipts to export yet.");
+      return;
+    }
+    const csv = receiptsToCsv(app.receipts);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const ok = downloadTextFile(`grocery-receipts-${stamp}.csv`, csv, "text/csv;charset=utf-8");
+    app.showNotice(ok ? "Receipts exported as CSV." : "Could not export receipts on this device.");
   }
 
   function duplicate(list: ShoppingList) {
@@ -279,9 +338,13 @@ export function App({ storage }: AppProps) {
         theme={theme}
         view={settingsView}
         monthlyBudgetTarget={app.monthlyBudgetTarget}
+        receiptCount={app.receipts.length}
         onCurrencyChange={app.changeCurrency}
         onThemeChange={changeTheme}
         onMonthlyTargetChange={app.saveMonthlyBudgetTarget}
+        onExportBackup={exportBackup}
+        onImportBackupFile={importBackupFile}
+        onExportReceiptsCsv={exportReceiptsCsv}
         onViewChange={setSettingsView}
       />
     );
@@ -456,6 +519,16 @@ export function App({ storage }: AppProps) {
         })() : ""}
         onCancel={cancelStoreDelete}
         onConfirm={confirmStoreDelete}
+      />
+
+      <ImportBackupDialog
+        open={importPreview !== null}
+        summary={importPreview ? summarizeBackup(app.state, importPreview.state, importPreview.preferences) : null}
+        preferences={importPreview?.preferences ?? {}}
+        exportedAt={importPreview?.exportedAt ?? null}
+        onCancel={() => setImportPreview(null)}
+        onMerge={() => confirmImport("merge")}
+        onReplace={() => confirmImport("replace")}
       />
 
       <NoticeBanner

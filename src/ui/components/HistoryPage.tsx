@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ReceiptText } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, ReceiptText } from "lucide-react";
 import { localMonthKey } from "../../domain/dates";
 import { filterReceipts, receiptsByStore, type ReceiptView } from "../../domain/search";
 import { monthSpending, monthlySpendingSeries, receiptsByMonth, type MonthInsight } from "../../domain/selectors";
@@ -50,16 +50,40 @@ interface HistoryPageProps {
   onStartList(): void;
 }
 
+const COLLAPSE_MONTHS_THRESHOLD = 20;
+
 export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProps) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ReceiptView>("all");
-  const filteredReceipts = filterReceipts(app.receipts, query, view);
-  const groups = view === "by-store"
-    ? receiptsByStore(filteredReceipts).map((group) => ({ key: group.key, label: group.name, receipts: group.receipts }))
-    : receiptsByMonth(filteredReceipts).map((month) => ({ key: month.key, label: formatMonthLabel(month.key), receipts: month.receipts }));
+  const [toggledMonths, setToggledMonths] = useState<Map<string, boolean>>(() => new Map());
+  const filteredReceipts = useMemo(() => filterReceipts(app.receipts, query, view), [app.receipts, query, view]);
+  const groups = useMemo(
+    () =>
+      view === "by-store"
+        ? receiptsByStore(filteredReceipts).map((group) => ({ key: group.key, label: group.name, receipts: group.receipts }))
+        : receiptsByMonth(filteredReceipts).map((month) => ({ key: month.key, label: formatMonthLabel(month.key), receipts: month.receipts })),
+    [filteredReceipts, view],
+  );
   const currentMonth = localMonthKey();
-  const spending = monthSpending(app.receipts, app.currency);
-  const money = makeMoney(app.currency);
+  const spending = useMemo(() => monthSpending(app.receipts, app.currency), [app.receipts, app.currency]);
+  const series = useMemo(() => monthlySpendingSeries(app.receipts, app.currency), [app.receipts, app.currency]);
+  const money = useMemo(() => makeMoney(app.currency), [app.currency]);
+  const collapseOlderByDefault = view !== "by-store" && query.trim().length === 0 && filteredReceipts.length >= COLLAPSE_MONTHS_THRESHOLD;
+
+  function isGroupExpanded(key: string, index: number): boolean {
+    if (view === "by-store" || query.trim().length > 0) return true;
+    const override = toggledMonths.get(key);
+    if (override !== undefined) return override;
+    return !collapseOlderByDefault || index === 0;
+  }
+
+  function toggleGroup(key: string, currentlyExpanded: boolean): void {
+    setToggledMonths((current) => {
+      const next = new Map(current);
+      next.set(key, !currentlyExpanded);
+      return next;
+    });
+  }
 
   return (
     <div id="history-page" className="page">
@@ -100,7 +124,7 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
                 <p className="m-0 mt-1 text-body text-muted">No spending in the last two months yet.</p>
               ) : (
                 <>
-                  <SpendingChart series={monthlySpendingSeries(app.receipts, app.currency)} money={money} />
+                  <SpendingChart series={series} money={money} />
                   <div className="insight-row">
                     <span>{app.spendingInsights.previous.total === 0 ? "No spending last month" : `vs. ${formatMonthLabel(app.spendingInsights.previous.month)}`}</span>
                     <span className="num font-medium text-ink">
@@ -158,28 +182,53 @@ export function HistoryPage({ app, onOpenReceipt, onStartList }: HistoryPageProp
               </section>
             ) : (
               <div id="receipts-list">
-                {groups.map((group) => (
-                  <section key={group.key} className="history-month" aria-label={`${group.label} receipts`}>
-                    <div className="month-heading">
-                      <h2>{group.label}</h2>
-                      <span>{tripCountLabel(group.receipts.length)}</span>
-                    </div>
-                    <div className="card history-card">
-                      {group.receipts.map((receipt) => (
-                        <button key={receipt.id} className="history-entry tap" type="button" onClick={() => onOpenReceipt(receipt.id)}>
-                          <span className="receipt-icon" aria-hidden="true">
-                            <ReceiptText strokeWidth={1.8} aria-hidden="true" />
+                {groups.map((group, index) => {
+                  const expanded = isGroupExpanded(group.key, index);
+                  const collapsible = collapseOlderByDefault;
+                  return (
+                    <section key={group.key} className="history-month" aria-label={`${group.label} receipts`}>
+                      {collapsible ? (
+                        <button
+                          type="button"
+                          className="month-heading tap w-full border-0 bg-transparent text-left"
+                          aria-expanded={expanded}
+                          onClick={() => toggleGroup(group.key, expanded)}
+                        >
+                          <h2>{group.label}</h2>
+                          <span className="flex items-center gap-1.5">
+                            <span>{tripCountLabel(group.receipts.length)}</span>
+                            <ChevronDown
+                              className={`size-4 transition-transform ${expanded ? "" : "-rotate-90"}`}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
                           </span>
-                          <span className="history-info">
-                            <span className="history-store block truncate">{receipt.storeName ?? receipt.listName ?? "Shopping trip"}</span>
-                            <span className="history-meta block">{formatShortDate(receipt.finishedAt)} · {itemCountLabel(receipt.lines.length)}</span>
-                          </span>
-                          <span className="history-amount num">{makeMoney(receipt.currency).format(receipt.total)}</span>
                         </button>
-                      ))}
-                    </div>
-                  </section>
-                ))}
+                      ) : (
+                        <div className="month-heading">
+                          <h2>{group.label}</h2>
+                          <span>{tripCountLabel(group.receipts.length)}</span>
+                        </div>
+                      )}
+                      {expanded && (
+                        <div className="card history-card">
+                          {group.receipts.map((receipt) => (
+                            <button key={receipt.id} className="history-entry tap" type="button" onClick={() => onOpenReceipt(receipt.id)}>
+                              <span className="receipt-icon" aria-hidden="true">
+                                <ReceiptText strokeWidth={1.8} aria-hidden="true" />
+                              </span>
+                              <span className="history-info">
+                                <span className="history-store block truncate">{receipt.storeName ?? receipt.listName ?? "Shopping trip"}</span>
+                                <span className="history-meta block">{formatShortDate(receipt.finishedAt)} · {itemCountLabel(receipt.lines.length)}</span>
+                              </span>
+                              <span className="history-amount num">{makeMoney(receipt.currency).format(receipt.total)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
               </div>
             )}
           </>

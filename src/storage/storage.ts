@@ -116,6 +116,15 @@ export function isAppStateV2(value: unknown): value is AppStateV2 {
   );
 }
 
+/**
+ * Single entry point for validating and migrating persisted app state.
+ * Schema v2 is the current format; future v3+ migrations can plug in here.
+ */
+export function migrateState(value: unknown): AppStateV2 | null {
+  if (isAppStateV2(value)) return normalizeState(value);
+  return null;
+}
+
 function normalizeState(state: AppStateV2): AppStateV2 {
   const live = state.lists.filter((list) => list.archivedAt === null);
   const activeListId = live.some((list) => list.id === state.activeListId)

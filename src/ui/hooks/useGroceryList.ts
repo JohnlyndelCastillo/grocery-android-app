@@ -46,6 +46,7 @@ import {
   type ReceiptMetadataChanges,
   type ReceiptLineInput,
 } from "../../domain/receipts";
+import { mergeStates } from "../../domain/backup";
 import { buildItemSuggestions, type ItemSuggestion } from "../../domain/suggestions";
 import { priceChanges as computePriceChanges, spendingInsights as computeSpendingInsights, spentToday } from "../../domain/selectors";
 import { cartTotal, checkedCount, plannedTotal, roundForCurrency } from "../../domain/totals";
@@ -464,6 +465,12 @@ export function useGroceryList(storage: GroceryStorage, selectedListId: string |
       if (!parsed.ok) return;
       const value = parsed.value === null ? null : roundForCurrency(parsed.value, currency);
       commitState((current) => setMonthlyBudgetTargetInState(current, value));
+    },
+    replaceState(nextState: AppStateV2): void {
+      commitState(() => nextState);
+    },
+    mergeImportedState(incoming: AppStateV2): void {
+      commitState((current) => mergeStates(current, incoming));
     },
     changeCurrency(next: CurrencyCode): void {
       if (!isCurrency(next)) return;
